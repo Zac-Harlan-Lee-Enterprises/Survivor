@@ -620,7 +620,7 @@
   {
     "id": "commish-message-beyond",
     "category": "content",
-    "description": "The commissioner's note (Word from the late commissioner) carries the week 11 review in the voice of the message from beyond, short and joke-first: twenty straight winners and Death's quietest month since penicillin; Daniel Jones reaching an end zone (his own); Tyler Bass outscoring Miami; Melanie and the Bears' four interceptions; and the Thanksgiving week 12 that locks on Wednesday; plus a set-apart pick instruction. Every factual claim is asserted against the pinned finals, scoring plays, box lines and picks. Shown for weeks 1–12.",
+    "description": "The commissioner's note (Word from the late commissioner) carries the week 12 review in the voice of the message from beyond, joke-first: Dallas up 28–10 on Thanksgiving and beaten 39–38 by a 59-yard kick at 0:02, burying Allison and Melanie; the league 0 for 24 on the Cowboys; the Giants saving Cindy and Dominic on a punt return; Tracy alone on Washington against six Arizona turnovers; Denver's five points; three left, four lives; plus a set-apart week 13 pick instruction. Every factual claim is asserted against the pinned finals, scoring plays, turnovers and picks. Shown for weeks 1–13.",
     "verification": "npx vitest run src/components/LeagueMessage.test.tsx tests/unit/leagueMessageFacts.test.ts",
     "priority": 1,
     "hermetic": true,

@@ -996,3 +996,105 @@ describe('the week 7 epitaphs', () => {
     expect(silentDeaths.map((p) => p.playerId)).toEqual(['wesley-childers'])
   })
 })
+
+describe('the week 12 epitaphs', () => {
+  const W = 12
+  const won = (name: string, week: number) => {
+    const g = played(name, week)!
+    return g.mine > g.theirs
+  }
+  const margins = (name: string) =>
+    Array.from({ length: W }, (_, i) => played(name, i + 1)!).map((g) => g.mine - g.theirs)
+  /** Dallas on Thanksgiving: 28–10 up at the half, beaten 39–38 by a 59-yard kick at 0:02. */
+  const dallas = (name: string) => {
+    expect(played(name, W)).toMatchObject({ teamId: 'DAL', opponent: 'PHI', mine: 38, theirs: 39 })
+    const plays = SCORING['2026-w12-PHI-at-DAL']!
+    expect(plays.filter(([q]) => q <= 2).at(-1)![3]).toEqual([10, 28])
+    expect(plays.at(-1)).toEqual([4, '0:02', 'PHI', [39, 38], 'Jake Elliott 59 Yd Field Goal'])
+    expect(gamesById.get('2026-w12-PHI-at-DAL')!.kickoffAt.startsWith('2026-11-26')).toBe(true)
+  }
+
+  it('bury exactly the two that week 12 eliminated', () => {
+    for (const id of ['allison-petty', 'melanie-moeller'])
+      expect(eliminatedWeekOf(id, pinnedThrough), id).toBe(W)
+    expect(season.profiles.filter((p) => eliminatedWeekOf(p.playerId, W) === W)).toHaveLength(2)
+    expect(pinnedThrough).toBe(W)
+  })
+
+  it('Allison: Detroit 31–30; 5–0 with three lives, Tennessee beaten once; IND to 0–5 Tennessee 26–20, the Jets to 0–5 Miami 28–25; GB, SF and HOU alone, JAX; Houston 26–3 over the Colts; Dallas; losses by six, three and one', () => {
+    const name = 'Allison Petty'
+    expect(played(name, 1)).toMatchObject({ teamId: 'DET', opponent: 'NO', mine: 31, theirs: 30 })
+    expect([2, 3, 4, 5].map((w) => played(name, w)!.teamId)).toEqual(['BUF', 'KC', 'BAL', 'CIN'])
+    expect([1, 2, 3, 4, 5].every((w) => won(name, w))).toBe(true)
+    expect(livesEntering('allison-petty', 6)).toBe(3)
+    expect(played(name, 4)).toMatchObject({ opponent: 'TEN', mine: 24, theirs: 18 })
+    // Her first life went on October 18: the middle of October.
+    expect(gamesById.get(pickOf(name, 6)!.gameId)!.kickoffAt.startsWith('2026-10-18')).toBe(true)
+    expect(played(name, 6)).toMatchObject({ teamId: 'IND', opponent: 'TEN', mine: 20, theirs: 26 })
+    expect(record('TEN', 5)).toBe('0-5')
+    expect(played(name, 7)).toMatchObject({ teamId: 'NYJ', opponent: 'MIA', mine: 25, theirs: 28 })
+    expect(record('MIA', 6)).toBe('0-5')
+    expect(livesEntering('allison-petty', 8)).toBe(1)
+    // The month on her last life: four wins, three of them alone.
+    expect([8, 9, 10, 11].map((w) => played(name, w)!.teamId)).toEqual(['GB', 'SF', 'JAX', 'HOU'])
+    expect([8, 9, 10, 11].every((w) => won(name, w))).toBe(true)
+    expect([8, 9, 10, 11].map((w) => crowd(w, played(name, w)!.teamId))).toEqual([1, 1, 3, 1])
+    expect(played(name, 11)).toMatchObject({ opponent: 'IND', mine: 26, theirs: 3 })
+    dallas(name)
+    // Nine wins; three losses, by six, three and one; first game won by one, last lost by one.
+    const m = margins(name)
+    expect(m.filter((x) => x > 0)).toHaveLength(9)
+    expect(m.filter((x) => x < 0)).toEqual([-6, -3, -1])
+    expect([m[0], m.at(-1)]).toEqual([1, -1])
+    // Never beaten by more than a touchdown.
+    expect(Math.max(...m.filter((x) => x < 0).map(Math.abs))).toBeLessThanOrEqual(7)
+  })
+
+  it('Melanie: the Chargers (one of seven) 26–14; PHI alone 24–20 in Tennessee, SF, MIN, CIN, NE; Houston 27–21 in overtime with five others; JAX, BUF and KC alone, CHI 27–24, by 84; Dallas, up 18 at the half; the only one saved and buried by Philadelphia', () => {
+    const name = 'Melanie Moeller'
+    expect(played(name, 1)).toMatchObject({ teamId: 'LAC', opponent: 'ARI', mine: 14, theirs: 26 })
+    expect(crowd(1, 'LAC')).toBe(7)
+    expect(played(name, 2)).toMatchObject({
+      teamId: 'PHI',
+      opponent: 'TEN',
+      home: false,
+      mine: 24,
+      theirs: 20,
+    })
+    expect(crowd(2, 'PHI')).toBe(1)
+    expect([3, 4, 5, 6].map((w) => played(name, w)!.teamId)).toEqual(['SF', 'MIN', 'CIN', 'NE'])
+    expect([2, 3, 4, 5, 6].every((w) => won(name, w))).toBe(true)
+    // Week 1 (September 13) to week 7 (October 25): six weeks between lives.
+    expect(gamesById.get(pickOf(name, 7)!.gameId)!.kickoffAt.startsWith('2026-10-25')).toBe(true)
+    expect(played(name, 7)).toMatchObject({ teamId: 'HOU', opponent: 'NYG', mine: 21, theirs: 27 })
+    expect(SCORING['2026-w07-NYG-at-HOU']!.at(-1)![0]).toBe(5)
+    expect(crowd(7, 'HOU')).toBe(6)
+    expect(livesEntering('melanie-moeller', 8)).toBe(1)
+    const last = [8, 9, 10, 11].map((w) => played(name, w)!)
+    expect(last.map((g) => [g.teamId, g.mine, g.theirs])).toEqual([
+      ['JAX', 42, 7],
+      ['CHI', 27, 24],
+      ['BUF', 31, 12],
+      ['KC', 34, 7],
+    ])
+    expect(last.map((g) => crowd(Number(g.gameId.slice(6, 8)), g.teamId))).toEqual([1, 2, 1, 1])
+    expect(last.reduce((n, g) => n + g.mine - g.theirs, 0)).toBe(84)
+    dallas(name)
+    expect(28 - 10).toBe(18)
+    const m = margins(name)
+    expect([m.filter((x) => x > 0).length, m.filter((x) => x < 0).length]).toEqual([9, 3])
+    // Week 2 to week 12: ten more weeks.
+    expect(W - 2).toBe(10)
+    // Saved by Philadelphia (won with them) and buried by Philadelphia (went out against them).
+    const savedByPhi = season.picks.filter((p) => p.teamId === 'PHI' && !lost(p))
+    expect(savedByPhi.map((p) => p.playerId)).toEqual(['melanie-moeller'])
+    const buriedByPhi = season.profiles.filter((p) => {
+      const w = eliminatedWeekOf(p.playerId, pinnedThrough)
+      const pick = w && season.picks.find((x) => x.playerId === p.playerId && x.week === w)
+      if (!pick) return false
+      const g = gamesById.get(pick.gameId)!
+      return [g.homeTeamId, g.awayTeamId].includes('PHI') && pick.teamId !== 'PHI'
+    })
+    expect(buriedByPhi.map((p) => p.playerId).sort()).toEqual(['allison-petty', 'melanie-moeller'])
+  })
+})

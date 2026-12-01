@@ -1090,3 +1090,11 @@ NEXT: commissioner previews and merges. Week 10 picks before Thu Nov 12 7:10 PM 
 - Not changed: the phone graveyard is still one card per row (the funeral scene's tag overflows a two-up card; tried, e2e caught it). Postponed games still hold the week (by design); documented the commissioner's fix in docs/nfl-provider.md.
 - Verified: npm run validate, npm run test:e2e (121 passed), quality sweep, init.sh 200.
 - NEXT: week 12 review once the games settle, with epitaphs. Decide whether the phone graveyard should collapse behind "show all".
+
+## 2026-12-01 — Claude Fable 5.2 — Week 12 review, two epitaphs
+- Week 12 final (ESPN, read 2026-12-01): PHI 39–38 at DAL on a Jake Elliott 59-yarder at 0:02 after Dallas led 28–10 at the half and 38–24 with 10:11 left (Allison, Melanie eliminated); NYG 34–30 at IND on a 67-yard punt return (Cindy, Dominic); WAS 27–17 at ARI, six Arizona turnovers (Tracy, alone). Three alive: Cindy 2 lives, Dominic 1, Tracy 1. 27 headstones.
+- Note (`LeagueMessage.tsx`, WEEK_12_REVIEW, shown weeks 1–13): seven paragraphs + callout, joke-first; every claim asserted in tests/unit/leagueMessageFacts.test.ts (league 0 for 24 on Dallas, Dallas 5–7, seven graves by Dallas, twenty straight winners before Thursday, Bears 9–2, Cindy never picked Dallas, four lives left).
+- Epitaphs for Allison Petty and Melanie Moeller (writtenAfterWeek 12), asserted in epitaphFacts. Caught one false draft line: "the best month anyone has had on a last life" (Dominic has won seven on his).
+- Pinned: all week 12 finals, scoring for PHI-DAL, NYG-IND, WAS-ARI, CHI-DET, WAS-ARI turnovers; plus week 7 DAL 38–21 at PHI and week 11 CIN 20–22 at WAS.
+- NEXT: commissioner previews and merges; week 13 picks before Thu Dec 3 7:10 PM CT (KC at LAR). Dallas plays at Seattle Monday; only Cindy can still pick them.
+- Commissioner's edit before merge: the Joey and Maya (Bears) paragraph removed from the note, replaced with a Denver joke (5 points at Pittsburgh; Tracy won with Denver in week 7).

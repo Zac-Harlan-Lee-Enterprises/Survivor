@@ -150,6 +150,16 @@ export const EPITAPHS: Record<string, Epitaph> = {
       'Wesley Childers won his first four picks — Detroit by a point, then San Francisco, Kansas City and Baltimore — and still had all three lives in October. In week 5 he took Dallas with twenty others and lost one, and then he simply stopped. No pick in week 6. No pick in week 7. The rules count silence as a loss, so Wesley lost his last two lives without a single team letting him down. He is the only one of us to be eliminated in a week he sent no pick at all. Rest in peace, Wesley: no team has let him down since Dallas.',
     writtenAfterWeek: 7,
   },
+  'allison-petty': {
+    recap:
+      'Allison Petty did not lose a life until the middle of October, and then she lost them like car keys. She opened with Detroit, 31–30 over New Orleans, a one-point win that should have told her how this would end. Buffalo, Kansas City, Baltimore and Cincinnati followed, and after five weeks she was 5–0 with three lives and the calm of a woman who had already beaten the Tennessee Titans once. In week 6 she took Indianapolis, and Tennessee, 0–5, won its first game of the season, 26–20. In week 7 she took the Jets, and Miami, 0–5, won its first game of the season, 28–25. Two winless teams, two weeks, two lives: Allison was running a charity. Then, on her last life, she stopped making mistakes. Green Bay alone, San Francisco alone, Jacksonville, and Houston alone, 26–3 over the same Colts who started the trouble. Four weeks, four wins, three of them with nobody beside her. And then Thanksgiving, and the Dallas Cowboys, who led 28–10 at half time and lost 39–38 on a 59-yard field goal with two seconds left. She won her first game by a point and lost her last by a point; her three losses came by six, three and one. Rest in peace, Allison: nine wins, never beaten by more than a touchdown, and buried by a kick from 59 yards, which is about how far she was from deserving it.',
+    writtenAfterWeek: 12,
+  },
+  'melanie-moeller': {
+    recap:
+      'Melanie Moeller lost a life in week 1 and then refused to lose another for a month and a half. She was one of the seven who took the Chargers into a 26–14 loss to Arizona, and from there she picked like someone with a grudge: Philadelphia, alone, 24–20 in Tennessee, then San Francisco, Minnesota, Cincinnati and New England, five wins running. In week 7 Houston lost 27–21 to the Giants in overtime and took her second life, and a life from each of the five people beside her. So she went on to her last life in October and did the unreasonable thing: she got better. Jacksonville alone, 42–7. Chicago, 27–24. Buffalo alone, 31–12. Kansas City alone, 34–7. Four wins on her last life, by a combined 84 points. Then she took the Dallas Cowboys on Thanksgiving, who led by 18 at half time and lost by one, 39–38, to the Philadelphia Eagles: the same Eagles who had kept her alive in week 2. They gave her ten more weeks and then came to collect. Rest in peace, Melanie: nine wins, three losses, and the only person in this league to be both saved and buried by Philadelphia.',
+    writtenAfterWeek: 12,
+  },
 }
 
 /**
