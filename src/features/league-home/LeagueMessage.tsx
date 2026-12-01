@@ -9,31 +9,32 @@ import { Megaphone, Send } from 'lucide-react'
  * Every number and result in it is checked against the season in
  * tests/unit/leagueMessageFacts.test.ts. Death's habits are the only fiction.
  *
- * Shown for weeks 1–12: the seed carries no results, so the engine calls week 1
- * current until the live sync lands them, at which point week 12 is.
+ * Shown for weeks 1–13: the seed carries no results, so the engine calls week 1
+ * current until the live sync lands them, at which point week 13 is.
  *
- * Written once the week 12 picks locked (6:55 PM Wednesday, November 25): from
- * then the app shows everyone's pick, so the note talks about them. Before a
- * lock it never names a pick.
+ * The week 12 review, written once Monday night settled the week (December 1).
+ * Past weeks are public, so it names picks freely; it names no week 13 pick.
  */
-const WEEK_12_PICKS: { heading: string; lines: string[]; callout?: string } = {
+const WEEK_12_REVIEW: { heading: string; lines: string[]; callout?: string } = {
   heading: 'Word from the late commissioner',
   lines: [
-    'All five week 12 picks are locked. There are 32 teams in this league and the five of you found three: the Cowboys, the Giants and the Commanders. That is the NFC East, minus the one team in it two of you need to lose. You have all already spent Kansas City, Buffalo, San Francisco and Jacksonville, which is how five grown adults end up trusting the NFC East with their lives. Death read the list twice and asked if I was joking. I pointed out which of us is dead.',
-    'Allison and Melanie have each handed their last life to the Dallas Cowboys on Thanksgiving, a sentence that has ruined dinner in better homes than yours. Dallas has scored 91 points in its last two games and given up 76. That isn’t a defense, it’s a suggestion. Dominic and Tracy each lost a life on Dallas in week 5, and the only reason they aren’t standing next to you is that the rules won’t let them make the same mistake twice. Death is coming to dinner. He has asked to carve, and he would like Allison and Melanie seated near the door.',
-    'Cindy and Dominic took the Giants at Indianapolis. I see the appeal: the Colts scored 3 points last week, and the only end zone their quarterback reached was his own, flat on his back. But the Giants tied Washington 27–27 in week 5, and here a tie costs a life, so they are a team that can fail to lose and still kill you. Dominic already lost one life in week 4 by not picking anybody at all, so in fairness, choosing the Giants on purpose is progress. Cindy has two lives, so for her this is a pick. For Dominic it is a will.',
-    'Tracy is alone on Washington, the other half of that tie, out at Arizona. Arizona has scored 16 points in its last three games; Kansas City had 27 on them by half time last week. So Tracy looked at a league with four people one loss from the grave and picked the game where the other team might not turn up, and not one of you went with her. Either she is the smartest person here or Death has saved her a seat. He won’t say. He just keeps saying “Commanders” and smiling.',
-    'Thursday opens with Chicago at Detroit at noon, which Joey and Maya, both rabid Bears fans, will be watching from the graveyard. Then the arithmetic. If Dallas, the Giants and Washington all lose, four of you are dead by Sunday night and Cindy wins the whole league by losing. Death calls that efficient. I call it the most NFC East thing that could possibly happen. He has wound his watch.',
+    'Two funerals this week, and I would like to thank the Dallas Cowboys, who catered. Allison and Melanie are dead. They put their last lives on Dallas on Thanksgiving. Dallas led 28–10 at half time. Dallas led 38–24 with ten minutes to play. Dallas lost 39–38 on a 59-yard field goal with two seconds left. Last week I told you Death had asked to carve. He carved. He did the whole bird, and then he stood up and asked who wanted a Cowboys leg.',
+    'I want to be precise about how hard Philadelphia tried not to win this game. They went for two twice in the last ten minutes and failed both times. They needed a blocked punt for one touchdown. And the kick: Dallas’s own kicker hit from 59 yards in the third quarter, and then Philadelphia’s kicker hit from 59 to win it, so even the murder weapon was borrowed. This league has now picked the Cowboys 24 times and they are 0 for 24. Dallas has won five games this season, one of them by 17 over these same Eagles in week 7, when not one of you had them. They are not a football team. They are a serial killer who only works when we are home. Seven of the 27 headstones out there say Dallas on them.',
+    'The dead deserve a word. Allison won her first game of the season by one point and lost her last by one point, which Death calls “tidy”. Melanie’s is worse. In week 2 she picked the Philadelphia Eagles, alone, and they won, and she lived. On Thursday the Eagles came back for her. Never accept a favour from Philadelphia; they keep the receipt. Each of them won nine games out of twelve. In the NFL that gets you a parade. Here it gets you a hole.',
+    'Cindy and Dominic are alive, and nobody is more surprised than the New York Giants. They trailed Indianapolis 30–20 in the fourth quarter and won 34–30 on a 67-yard punt return, which means two of your lives were saved by a man catching a ball the other team gave away on purpose. Last week I called Dominic’s pick a will. The will has not been read. Death had the envelope open and his glasses on.',
+    'Tracy took Washington by herself, and I said she was either the smartest person here or Death had saved her a seat. She is the smartest person here. Arizona turned the ball over six times. Washington scored two touchdowns eleven seconds apart, the second on a kickoff Arizona dropped, and won 27–17. Tracy picked the game where the other team might not turn up. They turned up. They just kept handing her the ball. Death has given her seat to Melanie.',
+    'From the graveyard, Joey and Maya watched their Bears beat Detroit 39–35 on a touchdown with three seconds left. Chicago is 9–2. Between them Joey and Maya made twelve picks this season and never once took the Bears, which is the most honest thing a Bears fan has ever done.',
+    'So: 27 graves and three of you. Cindy has two lives. Dominic and Tracy have one each. You had won twenty in a row before Thursday, and Death had been checking his watch for a month. This week he put it away, took the straw boater out of its box and danced. He asked me to pass on one thing. Cindy is the only one of you who has never picked Dallas. He would like her to know they are available.',
   ],
   // Set apart from the banter, because an instruction buried in jokes is an
-  // instruction somebody misses, and four of the five are on their last life.
+  // instruction somebody misses, and two of the three are on their last life.
   callout:
-    'Week 12 picks are locked. Week 13: DM me your pick on Teams before 7:10 PM Thursday, December 3. A missing pick still costs a life.',
+    'Week 13: DM me your pick on Teams before 7:10 PM Thursday, December 3. A missing pick still costs a life, and there are only four lives left in this league.',
 }
 
 export function LeagueMessage({ week }: { week: number }) {
-  if (week < 1 || week > 12) return null
-  const note = WEEK_12_PICKS
+  if (week < 1 || week > 13) return null
+  const note = WEEK_12_REVIEW
 
   return (
     <section className="card border-sky-400/25 p-5 md:p-6" aria-labelledby="league-message-title">
