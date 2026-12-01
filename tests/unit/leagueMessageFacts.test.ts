@@ -75,7 +75,6 @@ const paragraphs = [
   ...literals(calloutChunk.slice('callout:'.length)),
 ]
 
-
 const DAL = '2026-w12-PHI-at-DAL'
 const dallas = SCORING[DAL]!
 const scoreAt = (plays: typeof dallas, quarter: number, clock: string) =>
@@ -199,19 +198,15 @@ describe('the commissioner’s week 12 review states only true things', () => {
     expect(FINALS['2026-w12-WAS-at-ARI']).toEqual([27, 17])
   })
 
-  it('“Joey and Maya watched their Bears beat Detroit 39–35 on a touchdown with three seconds left. Chicago is 9–2 … made twelve picks this season and never once took the Bears”', () => {
-    expect(FINALS['2026-w12-CHI-at-DET']).toEqual([39, 35])
-    const final = SCORING['2026-w12-CHI-at-DET']!.at(-1)!
-    expect([final[0], final[1], final[2]]).toEqual([4, '0:03', 'CHI'])
-    expect(final[4]).toMatch(/Yd pass from Caleb Williams/)
-    expect(record('CHI', WEEK)).toBe('9-2')
-    const theirs = season.picks.filter((p) =>
-      ['Joseph Tomczuk', 'Maya Israel'].includes(nameOf(p.playerId)),
-    )
-    expect(theirs).toHaveLength(12)
-    expect(theirs.some((p) => p.teamId === 'CHI')).toBe(false)
-    expect(after.get('Joseph Tomczuk')).toBe(0)
-    expect(after.get('Maya Israel')).toBe(0)
+  it('“Denver scored 5 points in Pittsburgh … Tracy won with Denver in week 7”', () => {
+    expect(FINALS['2026-w12-DEN-at-PIT']).toEqual([5, 27])
+    const pick = pickOf('Tracy Nelson', 7)!
+    expect(pick.teamId).toBe('DEN')
+    expect(lost(pick)).toBe(false)
+  })
+
+  it('names nobody who is not part of the week: no Joey, no Maya', () => {
+    expect(body).not.toMatch(/Joey|Maya|Bears/)
   })
 
   it('“27 graves and three of you. Cindy has two lives. Dominic and Tracy have one each”', () => {
