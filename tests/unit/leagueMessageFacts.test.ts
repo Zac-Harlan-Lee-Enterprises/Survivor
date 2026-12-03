@@ -238,8 +238,22 @@ describe('the commissioner’s week 12 review states only true things', () => {
     expect([...after.values()].reduce((a, b) => a + b, 0)).toBe(4)
   })
 
-  it('names no week 13 pick', () => {
-    expect(picksIn(13)).toEqual([])
+  it('names no week 13 pick: no paragraph naming a player names the team they took', () => {
+    // Week 13 picks arrive while this note is up; it was written before them and
+    // must not give one away. (The app reveals them itself at the lock.)
+    const words: Record<string, RegExp> = {
+      DEN: /Denver|Broncos/,
+      TB: /Tampa|Buccaneers|Bucs/,
+    }
+    for (const pick of picksIn(13)) {
+      const first = nameOf(pick.playerId).split(' ')[0]!
+      const team = words[pick.teamId]
+      expect(team, `add ${pick.teamId}'s names to this guard`).toBeDefined()
+      for (const para of paragraphs.filter((x) => x.includes(first)))
+        expect(para, `${first}: ${pick.teamId}`).not.toMatch(team!)
+    }
+    // The guard can see a leak.
+    expect('Cindy took Denver').toMatch(words.DEN!)
   })
 
   it('says nothing of messages or pick times', () => {

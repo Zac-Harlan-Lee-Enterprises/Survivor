@@ -1560,6 +1560,19 @@
       "source": "commissioner"
     },
     {
+      "id": "pick-dominic-green-13",
+      "leagueId": "demo-league",
+      "seasonId": "demo-2026",
+      "playerId": "dominic-green",
+      "week": 13,
+      "teamId": "DEN",
+      "gameId": "2026-w13-MIA-at-DEN",
+      "submittedAt": "2026-12-03T14:09:40.000Z",
+      "updatedAt": "2026-12-03T14:09:40.000Z",
+      "version": 1,
+      "source": "commissioner"
+    },
+    {
       "id": "pick-tracy-nelson-1",
       "leagueId": "demo-league",
       "seasonId": "demo-2026",
@@ -1712,6 +1725,19 @@
       "gameId": "2026-w12-WAS-at-ARI",
       "submittedAt": "2026-11-25T21:47:09.000Z",
       "updatedAt": "2026-11-25T21:47:09.000Z",
+      "version": 1,
+      "source": "commissioner"
+    },
+    {
+      "id": "pick-tracy-nelson-13",
+      "leagueId": "demo-league",
+      "seasonId": "demo-2026",
+      "playerId": "tracy-nelson",
+      "week": 13,
+      "teamId": "TB",
+      "gameId": "2026-w13-LAC-at-TB",
+      "submittedAt": "2026-12-01T14:38:24.000Z",
+      "updatedAt": "2026-12-01T14:38:24.000Z",
       "version": 1,
       "source": "commissioner"
     },
@@ -3168,6 +3194,19 @@
       "gameId": "2026-w12-NYG-at-IND",
       "submittedAt": "2026-11-25T19:15:42.000Z",
       "updatedAt": "2026-11-25T19:15:42.000Z",
+      "version": 1,
+      "source": "commissioner"
+    },
+    {
+      "id": "pick-cindy-mendoza-13",
+      "leagueId": "demo-league",
+      "seasonId": "demo-2026",
+      "playerId": "cindy-mendoza",
+      "week": 13,
+      "teamId": "DEN",
+      "gameId": "2026-w13-MIA-at-DEN",
+      "submittedAt": "2026-12-01T19:28:52.000Z",
+      "updatedAt": "2026-12-01T19:28:52.000Z",
       "version": 1,
       "source": "commissioner"
     },

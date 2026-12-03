@@ -136,6 +136,17 @@ describe('demo fixture', () => {
     expect(picks[0]).toMatchObject({ teamId, submittedAt, gameId })
   })
 
+  it.each([
+    // Sent as a GIF of a Buccaneers player (#7, Tampa Bay jersey and flag). Time is the GIF's Teams timestamp.
+    ['tracy-nelson', 'TB', '2026-12-01T14:38:24.000Z', '2026-w13-LAC-at-TB'],
+    ['cindy-mendoza', 'DEN', '2026-12-01T19:28:52.000Z', '2026-w13-MIA-at-DEN'],
+    ['dominic-green', 'DEN', '2026-12-03T14:09:40.000Z', '2026-w13-MIA-at-DEN'],
+  ])('records %s’s week 13 pick from Teams (%s)', (playerId, teamId, submittedAt, gameId) => {
+    const picks = snapshot.picks.filter((pick) => pick.playerId === playerId && pick.week === 13)
+    expect(picks).toHaveLength(1)
+    expect(picks[0]).toMatchObject({ teamId, submittedAt, gameId })
+  })
+
   it('points every pick at a game that week in which the team actually plays', () => {
     for (const pick of snapshot.picks) {
       const game = gamesById.get(pick.gameId)
