@@ -74,7 +74,7 @@ zone abbreviation shown, so everyone quotes the same clock wherever they are.
 
 - `co-champions` (the schema default): they share the title.
 - `commissioner-decides`: they are tied finalists until a `SeasonDecision` names the winner.
-- `play-it-out` (this league, from 2026-12-04): before the final week, nobody is eliminated. Each of them goes back to their last life (`strikes = livesTotal - 1`), that week's history keeps its loss and is marked `reprieved`, and the season goes on. In the final week it behaves as `commissioner-decides`.
+- `play-it-out` (this league): before the final week, nobody is eliminated. Each of them goes back to their last life (`strikes = livesTotal - 1`), that week's history keeps its loss and is marked `reprieved`, and the season goes on. In the final week it behaves as `commissioner-decides`.
 
 A recorded `SeasonDecision` overrides every policy.
 

@@ -312,8 +312,8 @@ const snapshot: SeasonSnapshot = SeasonSnapshotSchema.parse({
       tieCountsAsMiss: true,
       missingPickCountsAsMiss: true,
       cancelledGamePolicy: 'void',
-      // The commissioner's call, 2026-12-04: one winner. If everyone left goes
-      // out in the same week, they all carry on until one survives a week.
+      // The league's rule, as it has always been: one winner. If everyone left
+      // goes out in the same week, they all carry on until one survives a week.
       simultaneousEliminationPolicy: 'play-it-out',
       hidePicksUntilLocked: true,
       displayTimeZone: 'America/Chicago',

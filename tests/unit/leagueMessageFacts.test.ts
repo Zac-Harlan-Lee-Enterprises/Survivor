@@ -238,12 +238,11 @@ describe('the commissioner’s week 12 review states only true things', () => {
     expect([...after.values()].reduce((a, b) => a + b, 0)).toBe(4)
   })
 
-  it('“the old rules allowed three: if everyone left went out in the same week, you would all have been crowned together … from now on nobody goes out together … until exactly one of you survives a week … if you all go together then, I pick the winner”', () => {
+  it('“Three of you left … there is one winner. Nobody goes out together … until exactly one of you survives a week … There are no co-champions here … the season ends after week 18, so if you all go out together then, I pick the winner”', () => {
     const settings = (
       season as unknown as { league: { settings: { simultaneousEliminationPolicy: string } } }
     ).league.settings
     expect(settings.simultaneousEliminationPolicy).toBe('play-it-out')
-    // Three are left, so the old co-champions rule could have crowned three.
     expect(onLives(1).length + onLives(2).length + onLives(3).length).toBe(3)
     const doc = readFileSync(new URL('../../docs/survivor-rules.md', import.meta.url), 'utf8')
     const players = doc.slice(
