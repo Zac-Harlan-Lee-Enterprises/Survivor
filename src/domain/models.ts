@@ -41,10 +41,15 @@ export const LeagueSettingsSchema = z.object({
   /**
    * When every remaining player is eliminated in the same week (or several
    * survive the final week): declare co-champions, or leave tied finalists
-   * for the commissioner to resolve with a recorded decision.
+   * for the commissioner to resolve with a recorded decision, or play it out:
+   * nobody goes out in a week that would leave nobody, and they all carry on
+   * on their last life until one survives a week. Playing it out cannot help
+   * after the final week, so there a fixed tiebreaker decides: most lives
+   * left, then season point margin, then final-week margin. Only a dead heat
+   * on all three leaves tied finalists for the commissioner.
    */
   simultaneousEliminationPolicy: z
-    .enum(['co-champions', 'commissioner-decides'])
+    .enum(['co-champions', 'commissioner-decides', 'play-it-out'])
     .default('co-champions'),
   /** Other players' picks stay hidden until the picked game kicks off. */
   hidePicksUntilLocked: z.boolean().default(true),

@@ -85,7 +85,7 @@ describe('the commissioner’s week 12 review states only true things', () => {
     expect(pinnedThrough).toBe(WEEK)
     for (const g of week(12)) expect(FINALS[g.id], g.id).toBeDefined()
     for (const g of week(13)) expect(FINALS[g.id], g.id).toBeUndefined()
-    expect(paragraphs).toHaveLength(8)
+    expect(paragraphs).toHaveLength(10)
   })
 
   it('“Two funerals this week … Allison and Melanie are dead. They put their last lives on Dallas on Thanksgiving”', () => {
@@ -236,6 +236,54 @@ describe('the commissioner’s week 12 review states only true things', () => {
   it('“Week 13: DM me your pick on Teams before 7:10 PM Thursday, December 3 … there are only four lives left in this league”', () => {
     expect(at(lockOf(13).toISOString())).toBe('Thursday, December 3 at 7:10 PM')
     expect([...after.values()].reduce((a, b) => a + b, 0)).toBe(4)
+  })
+
+  it('“Three of you left … there is one winner. Nobody goes out together … until exactly one of you survives a week … There are no co-champions here”', () => {
+    const settings = (
+      season as unknown as { league: { settings: { simultaneousEliminationPolicy: string } } }
+    ).league.settings
+    expect(settings.simultaneousEliminationPolicy).toBe('play-it-out')
+    expect(onLives(1).length + onLives(2).length + onLives(3).length).toBe(3)
+    const doc = readFileSync(new URL('../../docs/survivor-rules.md', import.meta.url), 'utf8')
+    const players = doc.slice(
+      doc.indexOf('<!-- begin-player-rules -->'),
+      doc.indexOf('<!-- end-player-rules -->'),
+    )
+    expect(players).toMatch(/until exactly one of them survives a week/)
+  })
+
+  it('“If week 18 ends with more than one of you still in it, or takes all of you at once, the tiebreaker settles it, not me: most lives left, then season point margin … then week 18 on its own”', () => {
+    expect((season as unknown as { season: { endWeek: number } }).season.endWeek).toBe(18)
+    const doc = readFileSync(new URL('../../docs/survivor-rules.md', import.meta.url), 'utf8')
+    const players = doc.slice(
+      doc.indexOf('<!-- begin-player-rules -->'),
+      doc.indexOf('<!-- end-player-rules -->'),
+    )
+    expect(players).toMatch(
+      /after week 18, or everyone left goes out together in it, the \*\*tiebreaker\*\* decides/,
+    )
+    expect(players).toMatch(
+      /\*\*most lives left\*\*, then the \*\*biggest season point margin\*\*[\s\S]*then the \*\*biggest point margin in week 18\*\* alone/,
+    )
+  })
+
+  it('“Through week 12, Cindy leads on both: two lives, plus 127. Tracy is plus 109 and Dominic plus 107. Twelve weeks of picking, and the gap between them is a safety”', () => {
+    const margin = (name: string) =>
+      season.picks
+        .filter((p) => nameOf(p.playerId) === name && p.week <= WEEK)
+        .reduce((sum, p) => {
+          const game = season.games.find((g) => g.id === p.gameId)!
+          const [away, home] = FINALS[p.gameId]!
+          return sum + (game.homeTeamId === p.teamId ? home - away : away - home)
+        }, 0)
+    expect(margin('Cindy Mendoza')).toBe(127)
+    expect(margin('Tracy Nelson')).toBe(109)
+    expect(margin('Dominic Green')).toBe(107)
+    expect(margin('Tracy Nelson') - margin('Dominic Green')).toBe(2) // a safety
+    expect(after.get('Cindy Mendoza')).toBe(2)
+    expect(after.get('Tracy Nelson')).toBe(1)
+    expect(after.get('Dominic Green')).toBe(1)
+    expect(pinnedThrough).toBe(WEEK)
   })
 
   it('names no week 13 pick: no paragraph naming a player names the team they took', () => {
