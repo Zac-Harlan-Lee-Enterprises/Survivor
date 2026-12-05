@@ -44,8 +44,9 @@ export const LeagueSettingsSchema = z.object({
    * for the commissioner to resolve with a recorded decision, or play it out:
    * nobody goes out in a week that would leave nobody, and they all carry on
    * on their last life until one survives a week. Playing it out cannot help
-   * after the final week, so there it leaves tied finalists for the
-   * commissioner, as `commissioner-decides` does.
+   * after the final week, so there a fixed tiebreaker decides: most lives
+   * left, then season point margin, then final-week margin. Only a dead heat
+   * on all three leaves tied finalists for the commissioner.
    */
   simultaneousEliminationPolicy: z
     .enum(['co-champions', 'commissioner-decides', 'play-it-out'])

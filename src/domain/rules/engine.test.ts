@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { evaluateSeason, findStanding, teamsOnBye, weekSummary } from './engine'
+import { evaluateSeason, findStanding, pickMargin, teamsOnBye, weekSummary } from './engine'
 import { kickoffFor, scenario } from '../testing/scenario'
 
 // "now" defaults to the Tuesday after week 3 — weeks 1–3 resolved, week 4 open.
@@ -552,24 +552,86 @@ describe('play it out: one winner, nobody goes out together', () => {
     expect(findStanding(after, 'bob')?.status).toBe('alive')
   })
 
-  it('stops at the final week: everyone out together in week 18 are tied finalists for the commissioner', () => {
+  it('in the final week, everyone out together: the tiebreaker crowns the best season margin', () => {
+    // Both on their last life, both lose in the final week. Ann's picks won by
+    // more over the season, so Ann is champion; nobody waits on the commissioner.
     const snap = scenario()
       .withSettings(PLAY)
-      .weeks(1, 1)
+      .weeks(1, 2)
       .player('ann', { livesOverride: 1 })
       .player('bob', { livesOverride: 1 })
-      .game(1, 'GB', 'CHI', { final: 'CHI' })
+      .game(1, 'GB', 'CHI', { final: 'GB', score: [41, 3] })
+      .game(1, 'KC', 'DEN', { final: 'KC', score: [20, 19] })
+      .game(2, 'BUF', 'MIA', { final: 'MIA', score: [10, 13] })
       .pick('ann', 1, 'GB')
-      .pick('bob', 1, 'GB')
+      .pick('bob', 1, 'KC')
+      .pick('ann', 2, 'BUF')
+      .pick('bob', 2, 'BUF')
       .build()
     const ev = evaluateSeason(snap, { now: AFTER_WEEK_3 })
-    expect(ev.championIds).toEqual([])
-    expect(ev.finalistIds.sort()).toEqual(['ann', 'bob'])
-    expect(findStanding(ev, 'ann')?.status).toBe('finalist')
-    expect(ev.isComplete).toBe(false)
+    // Ann +38 - 3 = +35; Bob +1 - 3 = -2.
+    expect(ev.championIds).toEqual(['ann'])
+    expect(ev.finalistIds).toEqual([])
+    expect(ev.isComplete).toBe(true)
+    expect(ev.decidedWeek).toBe(2)
+    expect(findStanding(ev, 'ann')?.status).toBe('champion')
+    expect(findStanding(ev, 'bob')?.status).toBe('eliminated')
   })
 
-  it('stops at the final week: several still standing after it are tied finalists, never co-champions', () => {
+  it('in the final week, several still standing: most lives left wins before margin is looked at', () => {
+    const snap = scenario()
+      .withSettings(PLAY)
+      .weeks(1, 2)
+      .player('ann', { livesOverride: 2 })
+      .player('bob', { livesOverride: 3 })
+      .game(1, 'GB', 'CHI', { final: 'GB', score: [45, 0] })
+      .game(1, 'KC', 'DEN', { final: 'KC', score: [17, 16] })
+      .game(2, 'BUF', 'MIA', { final: 'BUF', score: [30, 0] })
+      .game(2, 'SF', 'SEA', { final: 'SEA', score: [3, 6] })
+      .pick('ann', 1, 'GB')
+      .pick('bob', 1, 'KC')
+      .pick('ann', 2, 'BUF')
+      .pick('bob', 2, 'SF')
+      .build()
+    const ev = evaluateSeason(snap, { now: AFTER_WEEK_3 })
+    // Ann: 2 of 2 lives, +75. Bob: 2 of 3 after his week 2 loss, -2. Level on
+    // lives, so margin decides: Ann.
+    expect(findStanding(ev, 'ann')?.livesRemaining).toBe(2)
+    expect(findStanding(ev, 'bob')?.livesRemaining).toBe(2)
+    expect(ev.championIds).toEqual(['ann'])
+    // Give Bob his week 2 win back and he has 3 lives to Ann's 2: lives decide,
+    // however far ahead Ann is on margin.
+    const bobWins = {
+      ...snap,
+      games: snap.games.map((g) =>
+        g.homeTeamId === 'SF' ? { ...g, homeScore: 7, awayScore: 6, winnerTeamId: 'SF' } : g,
+      ),
+    }
+    const ev2 = evaluateSeason(bobWins, { now: AFTER_WEEK_3 })
+    expect(findStanding(ev2, 'bob')?.livesRemaining).toBe(3)
+    expect(ev2.championIds).toEqual(['bob'])
+  })
+
+  it('level on lives and season margin: the bigger final-week margin wins', () => {
+    const snap = scenario()
+      .withSettings(PLAY)
+      .weeks(1, 2)
+      .players('ann', 'bob')
+      .game(1, 'GB', 'CHI', { final: 'GB', score: [30, 10] })
+      .game(1, 'KC', 'DEN', { final: 'KC', score: [27, 20] })
+      .game(2, 'BUF', 'MIA', { final: 'BUF', score: [20, 13] })
+      .game(2, 'SF', 'SEA', { final: 'SF', score: [30, 10] })
+      .pick('ann', 1, 'GB')
+      .pick('bob', 1, 'KC')
+      .pick('ann', 2, 'BUF')
+      .pick('bob', 2, 'SF')
+      .build()
+    // Both +27 on the season; Bob +20 in the final week to Ann's +7.
+    const ev = evaluateSeason(snap, { now: AFTER_WEEK_3 })
+    expect(ev.championIds).toEqual(['bob'])
+  })
+
+  it('a dead heat on lives, season margin and final-week margin leaves tied finalists', () => {
     const snap = scenario()
       .withSettings(PLAY)
       .weeks(1, 1)
@@ -581,6 +643,25 @@ describe('play it out: one winner, nobody goes out together', () => {
     const ev = evaluateSeason(snap, { now: AFTER_WEEK_3 })
     expect(ev.championIds).toEqual([])
     expect(ev.finalistIds.sort()).toEqual(['ann', 'bob'])
+    expect(findStanding(ev, 'ann')?.status).toBe('finalist')
+    expect(ev.isComplete).toBe(false)
+  })
+
+  it('margin: what the picked team won or lost by, nothing for a void pick', () => {
+    const game = {
+      id: 'g',
+      week: 1,
+      homeTeamId: 'GB',
+      awayTeamId: 'CHI',
+      status: 'final',
+      homeScore: 24,
+      awayScore: 17,
+    } as Parameters<typeof pickMargin>[0]
+    expect(pickMargin(game, 'GB')).toBe(7)
+    expect(pickMargin(game, 'CHI')).toBe(-7)
+    expect(pickMargin(game, 'DAL')).toBe(0)
+    expect(pickMargin({ ...game!, status: 'in_progress' }, 'GB')).toBe(0)
+    expect(pickMargin(null, 'GB')).toBe(0)
   })
 })
 

@@ -227,7 +227,7 @@
   {
     "id": "rules-play-it-out",
     "category": "functional",
-    "description": "Under simultaneousEliminationPolicy 'play-it-out', a settled week that would knock out everyone still alive reprieves them all on their last life until exactly one survives a week; the final week falls back to tied finalists for the commissioner.",
+    "description": "Under simultaneousEliminationPolicy 'play-it-out', a settled week that would knock out everyone still alive reprieves them all on their last life until exactly one survives a week. In the final week a fixed tiebreaker decides: most lives left, then season point margin, then final-week margin; only a dead heat on all three leaves tied finalists for the commissioner.",
     "verification": "npx vitest run src/domain/rules/engine.test.ts -t 'play it out'",
     "priority": 1,
     "hermetic": true,

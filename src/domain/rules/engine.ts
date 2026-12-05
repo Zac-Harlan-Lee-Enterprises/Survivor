@@ -27,7 +27,9 @@ import { maxDate, minDate, toDate } from '../time'
  *   - Cancelled game: pick is void (team returns to pool) unless configured.
  *   - Last player standing is champion. Everyone out in the same week →
  *     co-champions, commissioner decision, or (play-it-out) nobody goes out
- *     and they all carry on on their last life, per league settings.
+ *     and they all carry on on their last life, per league settings. When
+ *     play-it-out runs out of weeks, the tiebreaker decides (`breakTie`):
+ *     most lives left, then season point margin, then final-week margin.
  */
 
 export type WeekPhase = 'no-data' | 'upcoming' | 'open' | 'locked' | 'final'
@@ -115,6 +117,53 @@ export interface EvaluateOptions {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/**
+ * What the picked team won by (positive) or lost by (negative) in a final
+ * game. Zero for a tie, a game without scores, or a team not in the game.
+ */
+export function pickMargin(game: NFLGame | null, teamId: string): number {
+  if (game?.status !== 'final' || game.homeScore === undefined || game.awayScore === undefined)
+    return 0
+  if (game.homeTeamId === teamId) return game.homeScore - game.awayScore
+  if (game.awayTeamId === teamId) return game.awayScore - game.homeScore
+  return 0
+}
+
+/** A player's season point margin: every picked team's margin, added up. */
+export function seasonMargin(history: PlayerWeekResult[]): number {
+  return history.reduce(
+    (sum, h) => (h.pick && h.outcome !== 'void' ? sum + pickMargin(h.game, h.pick.teamId) : sum),
+    0,
+  )
+}
+
+export interface TiebreakEntry {
+  playerId: string
+  livesLeft: number
+  history: PlayerWeekResult[]
+}
+
+/**
+ * The league's tiebreaker for a season that ends with more than one player in
+ * it (play-it-out, final week): most lives left, then the best season point
+ * margin, then the best margin in the final week. Returns the one winner, or
+ * everyone still level after all three.
+ */
+export function breakTie(entries: TiebreakEntry[], finalWeek: number): string[] {
+  const keys: ((e: TiebreakEntry) => number)[] = [
+    (e) => e.livesLeft,
+    (e) => seasonMargin(e.history),
+    (e) => seasonMargin(e.history.filter((h) => h.week === finalWeek)),
+  ]
+  let level = entries
+  for (const key of keys) {
+    const best = Math.max(...level.map(key))
+    level = level.filter((e) => key(e) === best)
+    if (level.length === 1) break
+  }
+  return level.map((e) => e.playerId)
+}
 
 export function applyGameOverrides(games: NFLGame[], overrides: LeagueGameOverride[]): NFLGame[] {
   if (overrides.length === 0) return games
@@ -450,6 +499,29 @@ export function evaluateSeason(
           h.reprieved = true
           h.livesAfter = 1
         }
+      } else if (
+        settings.simultaneousEliminationPolicy === 'play-it-out' &&
+        ws.week === season.endWeek &&
+        (stillAlive.length >= 2 || (stillAlive.length === 0 && outThisWeek.length > 0))
+      ) {
+        // The season has run out of weeks to play it out in, so the tiebreaker
+        // decides it: survivors beat the dead, then lives left, then point
+        // margin. Only a dead heat on all of it goes to the commissioner.
+        const candidates = stillAlive.length >= 2 ? stillAlive : outThisWeek
+        const leaders = breakTie(
+          candidates.map((id) => {
+            const a = acc.get(id)!
+            return {
+              playerId: id,
+              livesLeft: Math.max(a.livesTotal - a.strikes, 0),
+              history: a.history,
+            }
+          }),
+          ws.week,
+        )
+        decidedWeek = ws.week
+        if (leaders.length === 1) championIds = leaders
+        else finalistIds = leaders
       } else if (stillAlive.length === 0 && outThisWeek.length > 0) {
         finalistIds = [...outThisWeek]
         decidedWeek = ws.week
@@ -466,7 +538,7 @@ export function evaluateSeason(
     }
   }
 
-  // A recorded commissioner decision always wins (tiebreakers, disputes).
+  // A recorded commissioner decision always wins (a dead heat, a dispute).
   if (decision && decision.seasonId === season.id) {
     championIds = [...decision.championPlayerIds]
     if (decidedWeek === null) decidedWeek = currentWeek

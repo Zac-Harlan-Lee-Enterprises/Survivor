@@ -60,12 +60,18 @@ test.describe('official rules', () => {
   })
 
   // League members are not maintainers: the page must read as a rulebook.
-  test('says there is one winner and nobody goes out together', async ({ page }) => {
+  test('says there is one winner, nobody goes out together, and how week 18 is decided', async ({
+    page,
+  }) => {
     await page.goto('./#/rules')
     const body = page.getByRole('main').locator('article')
     await expect(body).toContainText(/There is one winner\. Nobody goes out together\./)
     await expect(body).toContainText(/until exactly one of them survives a week/)
-    await expect(body).toContainText(/the commissioner names the winner/)
+    const tiebreaker = body.locator('li', { hasText: 'tiebreaker' })
+    await expect(tiebreaker).toContainText(/most lives left/)
+    await expect(tiebreaker).toContainText(/biggest season point margin/)
+    await expect(tiebreaker).toContainText(/biggest point margin in week 18/)
+    await expect(tiebreaker.locator('strong', { hasText: 'tiebreaker' })).toBeVisible()
   })
 
   test('shows no engineering notes', async ({ page }) => {

@@ -44,8 +44,9 @@ Kickoff changes are result observations; a rescheduled game keeps its id (`<year
 
 - When a settled week leaves **exactly one** player alive (out of ≥ 2 participants), they are **champion**; later weeks are `not_required`.
 - **There is one winner. Nobody goes out together.** If a week would knock out *everyone* still alive, nobody goes out that week: every one of them carries on, on their last life, and keeps picking until exactly one of them survives a week. That player wins. (`simultaneousEliminationPolicy = 'play-it-out'`.)
-- The season ends after week 18, so playing it out stops there. If everyone still alive goes out together in week 18, or more than one is still standing after it, the commissioner names the winner.
-- A recorded `SeasonDecision` always wins (tiebreakers, disputes) and is audited.
+- The season ends after week 18, so playing it out stops there. If more than one player is still standing after week 18, or everyone left goes out together in it, the **tiebreaker** decides, in this order:
+  **most lives left**, then the **biggest season point margin** (add up what every team you picked won by, and take away what every team you picked lost by; a tie, a cancelled game or a missed week counts zero), then the **biggest point margin in week 18** alone. Anyone who survives week 18 beats anyone who went out in it. Only a dead heat on all three goes to the commissioner.
+- A recorded commissioner decision (`SeasonDecision`) is for a dead heat or a dispute. It overrides the result and is audited.
 - No champion is crowned while the deciding week still has pending games.
 
 ## Visibility
@@ -74,7 +75,7 @@ zone abbreviation shown, so everyone quotes the same clock wherever they are.
 
 - `co-champions` (the schema default): they share the title.
 - `commissioner-decides`: they are tied finalists until a `SeasonDecision` names the winner.
-- `play-it-out` (this league): before the final week, nobody is eliminated. Each of them goes back to their last life (`strikes = livesTotal - 1`), that week's history keeps its loss and is marked `reprieved`, and the season goes on. In the final week it behaves as `commissioner-decides`.
+- `play-it-out` (this league): before the final week, nobody is eliminated. Each of them goes back to their last life (`strikes = livesTotal - 1`), that week's history keeps its loss and is marked `reprieved`, and the season goes on. In the final week, `breakTie` decides among the survivors (or, if nobody survived it, among everyone who entered it): lives left, then `seasonMargin` (sum of `pickMargin` over every non-void pick), then the final week's margin. A dead heat on all three leaves tied finalists for a `SeasonDecision`.
 
 A recorded `SeasonDecision` overrides every policy.
 
