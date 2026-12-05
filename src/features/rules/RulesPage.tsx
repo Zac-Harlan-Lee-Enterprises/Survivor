@@ -50,10 +50,20 @@ export function RulesPage() {
           Pick one team to win each week. Lose or tie and you burn a life. Last one standing wins.
           Everything below is what the scoreboard actually enforces.
         </p>
-        <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
           <Fact label="Lives" value={String(s.defaultLives)} />
           <Fact label="Picks lock" value={lock} />
           <Fact label="A tie" value={s.tieCountsAsMiss ? 'Costs a life' : 'Is safe'} />
+          <Fact
+            label="Winners"
+            value={
+              s.simultaneousEliminationPolicy === 'play-it-out'
+                ? 'One. Nobody goes out together'
+                : s.simultaneousEliminationPolicy === 'co-champions'
+                  ? 'Can be shared'
+                  : 'Commissioner settles ties'
+            }
+          />
           <Fact label="Times shown in" value={zoneAbbreviation(s.displayTimeZone, clock.now())} />
         </dl>
       </header>

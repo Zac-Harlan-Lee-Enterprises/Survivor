@@ -85,7 +85,7 @@ describe('the commissioner’s week 12 review states only true things', () => {
     expect(pinnedThrough).toBe(WEEK)
     for (const g of week(12)) expect(FINALS[g.id], g.id).toBeDefined()
     for (const g of week(13)) expect(FINALS[g.id], g.id).toBeUndefined()
-    expect(paragraphs).toHaveLength(8)
+    expect(paragraphs).toHaveLength(9)
   })
 
   it('“Two funerals this week … Allison and Melanie are dead. They put their last lives on Dallas on Thanksgiving”', () => {
@@ -236,6 +236,23 @@ describe('the commissioner’s week 12 review states only true things', () => {
   it('“Week 13: DM me your pick on Teams before 7:10 PM Thursday, December 3 … there are only four lives left in this league”', () => {
     expect(at(lockOf(13).toISOString())).toBe('Thursday, December 3 at 7:10 PM')
     expect([...after.values()].reduce((a, b) => a + b, 0)).toBe(4)
+  })
+
+  it('“the old rules allowed three: if everyone left went out in the same week, you would all have been crowned together … from now on nobody goes out together … until exactly one of you survives a week … if you all go together then, I pick the winner”', () => {
+    const settings = (
+      season as unknown as { league: { settings: { simultaneousEliminationPolicy: string } } }
+    ).league.settings
+    expect(settings.simultaneousEliminationPolicy).toBe('play-it-out')
+    // Three are left, so the old co-champions rule could have crowned three.
+    expect(onLives(1).length + onLives(2).length + onLives(3).length).toBe(3)
+    const doc = readFileSync(new URL('../../docs/survivor-rules.md', import.meta.url), 'utf8')
+    const players = doc.slice(
+      doc.indexOf('<!-- begin-player-rules -->'),
+      doc.indexOf('<!-- end-player-rules -->'),
+    )
+    expect(players).toMatch(/until exactly one of them survives a week/)
+    expect(players).toMatch(/after week 18[\s\S]*the commissioner names the winner/)
+    expect((season as unknown as { season: { endWeek: number } }).season.endWeek).toBe(18)
   })
 
   it('names no week 13 pick: no paragraph naming a player names the team they took', () => {

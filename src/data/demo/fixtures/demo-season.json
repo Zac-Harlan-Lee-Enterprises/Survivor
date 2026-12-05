@@ -10,7 +10,7 @@
       "missingPickCountsAsMiss": true,
       "pickLockMinutesBeforeFirstKickoff": 5,
       "cancelledGamePolicy": "void",
-      "simultaneousEliminationPolicy": "co-champions",
+      "simultaneousEliminationPolicy": "play-it-out",
       "hidePicksUntilLocked": true,
       "displayTimeZone": "America/Chicago"
     },

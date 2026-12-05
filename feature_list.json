@@ -225,6 +225,15 @@
     "passes": true
   },
   {
+    "id": "rules-play-it-out",
+    "category": "functional",
+    "description": "Under simultaneousEliminationPolicy 'play-it-out', a settled week that would knock out everyone still alive reprieves them all on their last life until exactly one survives a week; the final week falls back to tied finalists for the commissioner.",
+    "verification": "npx vitest run src/domain/rules/engine.test.ts -t 'play it out'",
+    "priority": 1,
+    "hermetic": true,
+    "passes": true
+  },
+  {
     "id": "rules-cancelled-postponed-games",
     "category": "functional",
     "description": "Cancelled games void the pick (or count as a miss per settings) and return the team; postponed games stay pending.",
