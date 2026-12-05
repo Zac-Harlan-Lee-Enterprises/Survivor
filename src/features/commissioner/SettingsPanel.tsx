@@ -126,6 +126,7 @@ export function SettingsPanel() {
           >
             <option value="co-champions">Co-champions</option>
             <option value="commissioner-decides">Tied finalists — commissioner decides</option>
+            <option value="play-it-out">Play it out — nobody goes out together</option>
           </Select>
         </div>
         <div>

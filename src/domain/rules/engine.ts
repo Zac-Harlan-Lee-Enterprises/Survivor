@@ -26,7 +26,8 @@ import { maxDate, minDate, toDate } from '../time'
  *   - No pick when the week's last game kicks off = a miss.
  *   - Cancelled game: pick is void (team returns to pool) unless configured.
  *   - Last player standing is champion. Everyone out in the same week →
- *     co-champions or commissioner decision, per league settings.
+ *     co-champions, commissioner decision, or (play-it-out) nobody goes out
+ *     and they all carry on on their last life, per league settings.
  */
 
 export type WeekPhase = 'no-data' | 'upcoming' | 'open' | 'locked' | 'final'
@@ -62,6 +63,11 @@ export interface PlayerWeekResult {
   /** The pick can no longer be changed (game kicked off / finished). */
   locked: boolean
   eliminatedHere: boolean
+  /**
+   * This miss would have put them out, but everyone left went out the same
+   * week, and the league plays it out: they carry on on their last life.
+   */
+  reprieved?: boolean
 }
 
 export type SurvivorStatus =
@@ -426,6 +432,24 @@ export function evaluateSeason(
       if (stillAlive.length === 1 && participants >= 2 && outThisWeek.length > 0) {
         championIds = [...stillAlive]
         decidedWeek = ws.week
+      } else if (
+        stillAlive.length === 0 &&
+        outThisWeek.length > 0 &&
+        settings.simultaneousEliminationPolicy === 'play-it-out' &&
+        ws.week !== season.endWeek
+      ) {
+        // Nobody goes out in a week that would leave nobody. Each of them is
+        // put back on their last life and the season goes on; the miss still
+        // happened, so the week keeps its loss and spends the life above it.
+        for (const id of outThisWeek) {
+          const a = acc.get(id)!
+          a.eliminatedWeek = null
+          a.strikes = a.livesTotal - 1
+          const h = a.history.at(-1)!
+          h.eliminatedHere = false
+          h.reprieved = true
+          h.livesAfter = 1
+        }
       } else if (stillAlive.length === 0 && outThisWeek.length > 0) {
         finalistIds = [...outThisWeek]
         decidedWeek = ws.week

@@ -43,8 +43,8 @@ Kickoff changes are result observations; a rescheduled game keeps its id (`<year
 ## Champions
 
 - When a settled week leaves **exactly one** player alive (out of ≥ 2 participants), they are **champion**; later weeks are `not_required`.
-- When a settled week eliminates **everyone** who entered it alive, those players are **finalists**: co-champions by default, or "tied finalists" awaiting a recorded commissioner decision (`simultaneousEliminationPolicy = 'commissioner-decides'`).
-- When the **final week settles with ≥ 2 alive**, the same policy applies.
+- **There is one winner. Nobody goes out together.** If a week would knock out *everyone* still alive, nobody goes out that week: every one of them carries on, on their last life, and keeps picking until exactly one of them survives a week. That player wins. (`simultaneousEliminationPolicy = 'play-it-out'`.)
+- The season ends after week 18, so playing it out stops there. If everyone still alive goes out together in week 18, or more than one is still standing after it, the commissioner names the winner.
 - A recorded `SeasonDecision` always wins (tiebreakers, disputes) and is audited.
 - No champion is crowned while the deciding week still has pending games.
 
@@ -67,6 +67,16 @@ league's own timezone (`displayTimeZone`, currently `America/Chicago`) with the
 zone abbreviation shown, so everyone quotes the same clock wherever they are.
 
 <!-- end-player-rules -->
+
+## Simultaneous eliminations (engine)
+
+`simultaneousEliminationPolicy` decides a settled week that eliminates everyone who entered it alive, and a final week that ends with two or more alive:
+
+- `co-champions` (the schema default): they share the title.
+- `commissioner-decides`: they are tied finalists until a `SeasonDecision` names the winner.
+- `play-it-out` (this league, from 2026-12-04): before the final week, nobody is eliminated. Each of them goes back to their last life (`strikes = livesTotal - 1`), that week's history keeps its loss and is marked `reprieved`, and the season goes on. In the final week it behaves as `commissioner-decides`.
+
+A recorded `SeasonDecision` overrides every policy.
 
 ## Determinism
 
