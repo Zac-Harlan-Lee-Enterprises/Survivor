@@ -629,7 +629,7 @@
   {
     "id": "commish-message-beyond",
     "category": "content",
-    "description": "The commissioner's note (Word from the late commissioner) carries the week 12 review in the voice of the message from beyond, joke-first: Dallas up 28–10 on Thanksgiving and beaten 39–38 by a 59-yard kick at 0:02, burying Allison and Melanie; the league 0 for 24 on the Cowboys; the Giants saving Cindy and Dominic on a punt return; Tracy alone on Washington against six Arizona turnovers; Denver's five points; three left, four lives; plus a set-apart week 13 pick instruction. Every factual claim is asserted against the pinned finals, scoring plays, turnovers and picks. Shown for weeks 1–13.",
+    "description": "The commissioner's note (Word from the late commissioner) carries the week 13 review in the voice of the message from beyond, short and joke-first: nobody died, so Death swaps the boater for the pocket watch; Denver, mocked for 5 points, scores 41 for Cindy and Dominic; Tracy alone on Tampa Bay against the 1\u201311 Chargers; Philadelphia losing 39\u201338 a week after winning 39\u201338; three left, four lives, the tiebreaker margins; plus a set-apart week 14 pick instruction. Every factual claim is asserted against the pinned finals, scoring plays, turnovers and picks. Shown for weeks 1\u201314.",
     "verification": "npx vitest run src/components/LeagueMessage.test.tsx tests/unit/leagueMessageFacts.test.ts",
     "priority": 1,
     "hermetic": true,

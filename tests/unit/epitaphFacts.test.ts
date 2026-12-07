@@ -1018,7 +1018,7 @@ describe('the week 12 epitaphs', () => {
     for (const id of ['allison-petty', 'melanie-moeller'])
       expect(eliminatedWeekOf(id, pinnedThrough), id).toBe(W)
     expect(season.profiles.filter((p) => eliminatedWeekOf(p.playerId, W) === W)).toHaveLength(2)
-    expect(pinnedThrough).toBe(W)
+    expect(pinnedThrough).toBeGreaterThanOrEqual(W)
   })
 
   it('Allison: Detroit 31–30; 5–0 with three lives, Tennessee beaten once; IND to 0–5 Tennessee 26–20, the Jets to 0–5 Miami 28–25; GB, SF and HOU alone, JAX; Houston 26–3 over the Colts; Dallas; losses by six, three and one', () => {
