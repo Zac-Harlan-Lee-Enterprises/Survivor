@@ -147,6 +147,17 @@ describe('demo fixture', () => {
     expect(picks[0]).toMatchObject({ teamId, submittedAt, gameId })
   })
 
+  it('records tracy-nelson’s week 14 pick from Teams (CHI)', () => {
+    // Sent as a "Week 14 pick" message with a Bears GIF; the commissioner confirmed it the next morning.
+    const picks = snapshot.picks.filter((pick) => pick.playerId === 'tracy-nelson' && pick.week === 14)
+    expect(picks).toHaveLength(1)
+    expect(picks[0]).toMatchObject({
+      teamId: 'CHI',
+      submittedAt: '2026-12-09T02:21:07.714Z',
+      gameId: '2026-w14-CHI-at-MIA',
+    })
+  })
+
   it('points every pick at a game that week in which the team actually plays', () => {
     for (const pick of snapshot.picks) {
       const game = gamesById.get(pick.gameId)
