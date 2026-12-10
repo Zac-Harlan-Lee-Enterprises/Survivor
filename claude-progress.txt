@@ -1111,3 +1111,6 @@ NEXT: commissioner previews and merges; week 14 picks from Teams before the Thur
 
 2026-12-10 — Claude Opus 5.5 — Week 14 pick from Teams: Tracy CHI (a "Week 14 pick" message with a Bears GIF, 8:21 PM CT Tue Dec 8, i.e. 02:21:07Z; commissioner confirmed it the next morning). Before the Thu Dec 10 7:10 PM CT lock (MIN at NE); CHI unused by her; CHI at MIA is Sun Dec 13. validatePick accepts it (checked with weeks 1–13 finals pinned). Dominic and Cindy have not picked; none recorded. Note left alone. Do not merge before the commissioner previews: picks stay hidden until the lock.
 NEXT: commissioner previews and merges; record Dominic's and Cindy's week 14 picks as they arrive.
+
+2026-12-10 — Claude Opus 5.5 — Week 14 pick from Teams: Dominic DET (a Teams message, "I'm going with Detroit Lions this week", 11:47 AM CT Thu Dec 10, i.e. 17:47:34Z; the message time is used as submittedAt). Before the Thu Dec 10 7:10 PM CT lock (MIN at NE); DET unused by him; TEN at DET is Sun Dec 13. validatePick accepts it. Cindy has not picked; none recorded. Note left alone.
+NEXT: record Cindy's week 14 pick as it arrives.

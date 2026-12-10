@@ -158,6 +158,17 @@ describe('demo fixture', () => {
     })
   })
 
+  it('records dominic-green’s week 14 pick from Teams (DET)', () => {
+    // Sent as a Teams message ("I'm going with Detroit Lions this week"); time is the message's created time.
+    const picks = snapshot.picks.filter((pick) => pick.playerId === 'dominic-green' && pick.week === 14)
+    expect(picks).toHaveLength(1)
+    expect(picks[0]).toMatchObject({
+      teamId: 'DET',
+      submittedAt: '2026-12-10T17:47:34.000Z',
+      gameId: '2026-w14-TEN-at-DET',
+    })
+  })
+
   it('points every pick at a game that week in which the team actually plays', () => {
     for (const pick of snapshot.picks) {
       const game = gamesById.get(pick.gameId)
