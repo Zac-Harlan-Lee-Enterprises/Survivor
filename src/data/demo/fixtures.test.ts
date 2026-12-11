@@ -169,6 +169,24 @@ describe('demo fixture', () => {
     })
   })
 
+  it('records cindy-mendoza’s week 14 pick from Teams (CHI), sent on time', () => {
+    // Teams message "This week I choose the Chicago Bears", 3:58 PM CT Wed Dec 9; time is the message's created time.
+    const picks = snapshot.picks.filter((pick) => pick.playerId === 'cindy-mendoza' && pick.week === 14)
+    expect(picks).toHaveLength(1)
+    expect(picks[0]).toMatchObject({
+      teamId: 'CHI',
+      submittedAt: '2026-12-09T21:58:17.000Z',
+      gameId: '2026-w14-CHI-at-MIA',
+    })
+    // Past the Thu Dec 10 lock the engine must not count a week 14 miss for her.
+    const evaluation = evaluateSeason(snapshot, { now: '2026-12-11T12:00:00.000Z' })
+    const week14 = evaluation.standings
+      .find((s) => s.playerId === 'cindy-mendoza')
+      ?.history.find((h) => h.week === 14)
+    expect(week14?.outcome).not.toBe('missing')
+    expect(week14?.consumedLife).toBe(false)
+  })
+
   it('points every pick at a game that week in which the team actually plays', () => {
     for (const pick of snapshot.picks) {
       const game = gamesById.get(pick.gameId)

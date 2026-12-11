@@ -3237,6 +3237,19 @@
       "source": "commissioner"
     },
     {
+      "id": "pick-cindy-mendoza-14",
+      "leagueId": "demo-league",
+      "seasonId": "demo-2026",
+      "playerId": "cindy-mendoza",
+      "week": 14,
+      "teamId": "CHI",
+      "gameId": "2026-w14-CHI-at-MIA",
+      "submittedAt": "2026-12-09T21:58:17.000Z",
+      "updatedAt": "2026-12-09T21:58:17.000Z",
+      "version": 1,
+      "source": "commissioner"
+    },
+    {
       "id": "pick-phyllis-collins-1",
       "leagueId": "demo-league",
       "seasonId": "demo-2026",
