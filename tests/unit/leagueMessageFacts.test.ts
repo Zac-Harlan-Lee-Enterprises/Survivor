@@ -2,17 +2,13 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   FINALS,
-  SCORING,
-  TURNOVERS,
-  crowd,
-  eliminatedWeekOf,
-  lost,
+  gamesById,
   livesAfter,
   nameOf,
-  pickOf,
   picksIn,
   pinnedThrough,
   record,
+  winnerOf,
   season,
 } from './seasonFacts'
 
@@ -23,8 +19,9 @@ import {
  * the only fiction in it. When these fail, the note needs rewriting — that is
  * the signal working, not a broken test.
  *
- * This note is the week 13 review, written once every picked game was final.
- * Past weeks are public, so it names picks freely; it names no week 14 pick.
+ * This note is the week 14 picks note, written once all three picks were public
+ * (the Thursday, December 10 lock has passed) and before any picked week 14
+ * game was played. It states no week 14 result.
  */
 const WEEK = 13
 const after = livesAfter(WEEK)
@@ -55,7 +52,7 @@ const source = readFileSync(
   new URL('../../src/features/league-home/LeagueMessage.tsx', import.meta.url),
   'utf8',
 )
-const body = source.slice(source.indexOf('const WEEK_13_REVIEW'), source.indexOf('export function'))
+const body = source.slice(source.indexOf('const WEEK_14_PICKS'), source.indexOf('export function'))
 
 // Paragraphs of the note, read from the TSX source: each string literal in
 // `lines: [...]` is one paragraph, plus the callout. Never split on '.'.
@@ -75,183 +72,183 @@ const paragraphs = [
   ...literals(calloutChunk.slice('callout:'.length)),
 ]
 
-const DEN = '2026-w13-MIA-at-DEN'
-const TB = '2026-w13-LAC-at-TB'
-const ARI = '2026-w13-PHI-at-ARI'
-/** Season point margin through a week: what each picked team won by, minus what it lost by. */
-const margin = (name: string, through: number) =>
-  season.picks
-    .filter((p) => nameOf(p.playerId) === name && p.week <= through)
-    .reduce((sum, p) => {
-      const game = season.games.find((g) => g.id === p.gameId)!
-      const [away, home] = FINALS[p.gameId]!
-      return sum + (game.homeTeamId === p.teamId ? home - away : away - home)
-    }, 0)
-/** Wins in a row ending at WEEK. */
-const streak = (name: string) => {
-  let n = 0
-  for (let w = WEEK; w >= 1; w--) {
-    const pick = pickOf(name, w)
-    if (!pick || lost(pick)) break
-    n += 1
-  }
-  return n
-}
+const CHI_AT_MIA = '2026-w14-CHI-at-MIA'
+const TEN_AT_DET = '2026-w14-TEN-at-DET'
+/** Sunday's two picked games, which settle week 14 for the league. */
+const SUNDAY = [CHI_AT_MIA, TEN_AT_DET]
+const fallsTo = (name: string, lostPick: boolean) => after.get(name)! - (lostPick ? 1 : 0)
+/** Picks in a week that went against `team`: the opponent was picked, `team` was not. */
+const against = (w: number, team: string) =>
+  picksIn(w).filter((p) => {
+    const g = gamesById.get(p.gameId)!
+    return (g.homeTeamId === team || g.awayTeamId === team) && p.teamId !== team
+  })
+/** Games a team had scheduled through week 14, in week order. */
+const gamesOf = (team: string) =>
+  season.games
+    .filter((g) => g.week <= 14 && (g.homeTeamId === team || g.awayTeamId === team))
+    .sort((a, b) => a.week - b.week)
+const wins = (team: string) => Number(record(team, WEEK).split('-')[0])
+/** Every game a team played through week 13 has its final pinned, so its record is whole. */
+const recordIsWhole = (team: string) =>
+  gamesOf(team)
+    .filter((g) => g.week <= WEEK)
+    .every((g) => g.id in FINALS)
 
-describe('the commissioner’s week 13 review states only true things', () => {
-  it('is written with every picked week 13 game final, Monday night and week 14 unplayed', () => {
+describe('the commissioner’s week 14 picks note states only true things', () => {
+  it('is written with all three week 14 picks in and no week 14 result pinned', () => {
     expect(pinnedThrough).toBe(WEEK)
-    const monday = week(13).at(-1)!
-    expect(monday.id).toBe('2026-w13-DAL-at-SEA')
-    expect(crowd(13, 'DAL') + crowd(13, 'SEA')).toBe(0)
-    for (const g of week(13).slice(0, -1)) expect(FINALS[g.id], g.id).toBeDefined()
-    expect(FINALS[monday.id]).toBeUndefined()
+    expect(picksIn(14)).toHaveLength(3)
     for (const g of week(14)) expect(FINALS[g.id], g.id).toBeUndefined()
+    // The Thursday lock has passed: the first week 14 kickoff is MIN at NE.
+    expect(week(14)[0]!.id).toBe('2026-w14-MIN-at-NE')
+    expect(at(lockOf(14).toISOString())).toBe('Thursday, December 10 at 7:10 PM')
     expect(paragraphs).toHaveLength(6)
   })
 
-  it('“Nobody died. All three of you won”', () => {
-    expect(livesAfter(13)).toEqual(livesAfter(12))
-    expect(picksIn(13)).toHaveLength(3)
-    expect(picksIn(13).some(lost)).toBe(false)
+  it('“All three picks are in”: Cindy and Tracy on Chicago at Miami, Dominic on Detroit at home to Tennessee', () => {
+    expect(on(14, 'CHI')).toEqual(['Cindy', 'Tracy'])
+    expect(on(14, 'DET')).toEqual(['Dominic'])
+    expect(new Set(picksIn(14).map((p) => p.gameId))).toEqual(new Set(SUNDAY))
+    const chi = gamesById.get(CHI_AT_MIA)!
+    expect([chi.awayTeamId, chi.homeTeamId]).toEqual(['CHI', 'MIA'])
+    const det = gamesById.get(TEN_AT_DET)!
+    expect([det.awayTeamId, det.homeTeamId]).toEqual(['TEN', 'DET'])
   })
 
-  it('“Last week I called Denver’s 5 points in Pittsburgh a shoe size. So Cindy and Dominic picked Denver, and Denver scored 41. Miami did not find the end zone until it was 41–3”', () => {
-    expect(FINALS['2026-w12-DEN-at-PIT']).toEqual([5, 27])
-    expect(on(13, 'DEN')).toEqual(['Cindy', 'Dominic'])
-    expect(FINALS[DEN]).toEqual([10, 41])
-    const plays = SCORING[DEN]!
-    const miami = plays.filter(([, , team]) => team === 'MIA')
-    expect(miami.map(([, , , , text]) => /Field Goal/.test(text))).toEqual([true, false])
-    const i = plays.indexOf(miami[1]!)
-    expect(plays[i - 1]![3]).toEqual([3, 41])
-  })
-
-  it('“Tracy took Tampa Bay, alone, one week after Tampa lost at home by 18 … the Chargers are 1–11 and scored four field goals and nothing else”', () => {
-    expect(on(13, 'TB')).toEqual(['Tracy'])
-    expect(FINALS['2026-w12-CAR-at-TB']).toEqual([38, 20])
-    expect(38 - 20).toBe(18)
-    expect(record('LAC', WEEK)).toBe('1-11')
-    const chargers = SCORING[TB]!.filter(([, , team]) => team === 'LAC')
-    expect(chargers).toHaveLength(4)
-    expect(chargers.every(([, , , , text]) => /Field Goal/.test(text))).toBe(true)
-    expect(FINALS[TB]).toEqual([12, 20])
-  })
-
-  it('“Last week her opponent turned it over six times … Miami are 1–11 as well. Three of you, two opponents, two wins between them”', () => {
-    expect(on(12, 'WAS')).toEqual(['Tracy'])
-    expect(TURNOVERS['2026-w12-WAS-at-ARI']!.ARI).toBe(6)
+  it('“Miami are 1–11 and Tennessee 2–10 … three wins between them. Last week it was two”', () => {
+    for (const t of ['MIA', 'TEN', 'LAC']) expect(recordIsWhole(t), t).toBe(true)
     expect(record('MIA', WEEK)).toBe('1-11')
-    expect(new Set(picksIn(13).map((p) => p.gameId))).toEqual(new Set([DEN, TB]))
+    expect(record('TEN', WEEK)).toBe('2-10')
+    expect(wins('MIA') + wins('TEN')).toBe(3)
+    // Week 13's two opponents were Miami (Denver) and the Chargers (Tampa Bay).
+    expect(new Set(picksIn(13).map((p) => p.gameId))).toEqual(
+      new Set(['2026-w13-MIA-at-DEN', '2026-w13-LAC-at-TB']),
+    )
+    expect(record('LAC', WEEK)).toBe('1-11')
+    expect(wins('MIA') + wins('LAC')).toBe(2)
   })
 
-  it('“Philadelphia beat Dallas 39–38 last week and buried Allison and Melanie. This week Philadelphia led 28–14, gave up a 91-yard touchdown with three and a half minutes left, and lost. 39–38”', () => {
-    expect(FINALS['2026-w12-PHI-at-DAL']).toEqual([39, 38])
-    const out = season.profiles
-      .filter((p) => eliminatedWeekOf(p.playerId, WEEK) === 12)
-      .map((p) => p.displayName)
-    expect(firstNames(out)).toEqual(['Allison', 'Melanie'])
-    expect(on(12, 'DAL')).toEqual(['Allison', 'Melanie'])
-    const plays = SCORING[ARI]!
-    expect(plays.some(([, , , score]) => score[0] === 28 && score[1] === 14)).toBe(true)
-    const bomb = plays.find(([, , , , text]) => /91 Yd pass/.test(text))!
-    expect([bomb[0], bomb[1], bomb[2]]).toEqual([4, '3:29', 'ARI'])
-    expect(FINALS[ARI]).toEqual([38, 39])
+  it('“Death asked if there is a rule against picking on the weak. I wrote the rules. There is not”', () => {
+    // validatePick accepts picks on and against winless teams regardless of
+    // record: src/domain/rules/picks.test.ts, "does not care how good either
+    // team is". Here: no rejection code it can return is about team strength.
+    const source = readFileSync(new URL('../../src/domain/rules/picks.ts', import.meta.url), 'utf8')
+    const codes = [...source.matchAll(/code: '([A-Z_]+)'/g)].map((m) => m[1]!)
+    expect(codes).toContain('TEAM_ALREADY_USED')
+    expect(codes.length).toBeGreaterThan(5)
+    for (const code of codes) expect(code).not.toMatch(/WEAK|STRONG|RECORD|RANK|WINLESS|FAVOU?RITE/)
+    // And the week 14 picks themselves are teams their players had not used.
+    for (const p of picksIn(14))
+      expect(
+        season.picks.filter(
+          (q) => q.playerId === p.playerId && q.week < 14 && q.teamId === p.teamId,
+        ),
+      ).toHaveLength(0)
   })
 
-  it('“still 27 graves and three of you. Cindy has two lives; Dominic and Tracy have one each”', () => {
+  it('“Cindy has now picked whoever plays Miami in eight of its thirteen games”', () => {
+    const miami = gamesOf('MIA')
+    expect(miami).toHaveLength(13)
+    expect(miami.map((g) => g.week)).not.toContain(6)
+    const cindy = season.picks.filter((p) => nameOf(p.playerId) === 'Cindy Mendoza')
+    const opposing = miami.filter((g) => cindy.some((p) => p.gameId === g.id && p.teamId !== 'MIA'))
+    expect(opposing.map((g) => g.week)).toEqual([2, 3, 4, 5, 9, 11, 13, 14])
+    expect(cindy.some((p) => p.teamId === 'MIA')).toBe(false)
+  })
+
+  it('“the league has picked against Miami 62 times. Miami has been right twice, both in week 7, the only game it has won”', () => {
+    const before = season.picks.filter((p) => {
+      const g = gamesById.get(p.gameId)!
+      return (
+        g.week <= WEEK && (g.homeTeamId === 'MIA' || g.awayTeamId === 'MIA') && p.teamId !== 'MIA'
+      )
+    })
+    expect(before).toHaveLength(60)
+    const wrong = before.filter((p) => winnerOf(p.gameId) === 'MIA')
+    expect(wrong).toHaveLength(2)
+    expect(wrong.map((p) => p.week)).toEqual([7, 7])
+    expect(wrong.map((p) => p.gameId)).toEqual(['2026-w07-MIA-at-NYJ', '2026-w07-MIA-at-NYJ'])
+    expect(FINALS['2026-w07-MIA-at-NYJ']).toEqual([28, 25])
+    // Nobody ever picked Miami itself, so these are all the picks that involved them.
+    expect(season.picks.some((p) => p.teamId === 'MIA' && p.week <= WEEK)).toBe(false)
+    expect(firstNames(against(14, 'MIA').map((p) => nameOf(p.playerId)))).toEqual([
+      'Cindy',
+      'Tracy',
+    ])
+    expect(before.length + against(14, 'MIA').length).toBe(62)
+    // Miami's only win of the season is that one.
+    expect(recordIsWhole('MIA')).toBe(true)
+    expect(wins('MIA')).toBe(1)
+    expect(winnerOf('2026-w07-MIA-at-NYJ')).toBe('MIA')
+  })
+
+  it('“Dominic took Detroit, alone … Chicago and Detroit met in week 12 and Chicago won 39–35”', () => {
+    expect(on(14, 'DET')).toEqual(['Dominic'])
+    expect(on(14, 'CHI')).not.toContain('Dominic')
+    expect(FINALS['2026-w12-CHI-at-DET']).toEqual([39, 35])
+    expect(winnerOf('2026-w12-CHI-at-DET')).toBe('CHI')
+  })
+
+  it('“If Chicago loses, Cindy and Tracy lose together and only one of them is buried. If Detroit loses, Dominic goes”', () => {
+    // Lives going into Sunday; a loss costs exactly one (the engine tests pin the
+    // rest: src/domain/rules/engine.test.ts, "week 14 stakes").
     expect(onLives(0)).toHaveLength(27)
     expect(onLives(2)).toEqual(['Cindy'])
     expect(onLives(1)).toEqual(['Dominic', 'Tracy'])
-    expect(onLives(3)).toEqual([])
+    expect(after.get('Cindy Mendoza')).toBe(2)
+    expect(after.get('Tracy Nelson')).toBe(1)
+    expect(after.get('Dominic Green')).toBe(1)
+    expect(fallsTo('Cindy Mendoza', true)).toBe(1)
+    expect(fallsTo('Tracy Nelson', true)).toBe(0)
+    expect(fallsTo('Dominic Green', true)).toBe(0)
+    expect(on(14, 'CHI')).toEqual(['Cindy', 'Tracy'])
   })
 
-  it('“Dominic has won eight in a row on his last life and Tracy seven”', () => {
-    expect(streak('Dominic Green')).toBe(8)
-    expect(livesAfter(13 - 8).get('Dominic Green')).toBe(1)
-    expect(streak('Tracy Nelson')).toBe(7)
-    expect(livesAfter(13 - 7).get('Tracy Nelson')).toBe(1)
-  })
-
-  it('“One winner, nobody goes out together, and if week 18 ends with more than one of you it goes to lives, then point margin”', () => {
+  it('“If both lose, Tracy and Dominic go and Cindy wins the league, having lost”: one winner, nobody goes out together, and Cindy still has a life', () => {
     const settings = (
       season as unknown as { league: { settings: { simultaneousEliminationPolicy: string } } }
     ).league.settings
     expect(settings.simultaneousEliminationPolicy).toBe('play-it-out')
-    expect((season as unknown as { season: { endWeek: number } }).season.endWeek).toBe(18)
+    expect(fallsTo('Cindy Mendoza', true)).toBeGreaterThan(0)
     const doc = readFileSync(new URL('../../docs/survivor-rules.md', import.meta.url), 'utf8')
     const players = doc.slice(
       doc.indexOf('<!-- begin-player-rules -->'),
       doc.indexOf('<!-- end-player-rules -->'),
     )
     expect(players).toMatch(/There is one winner\. Nobody goes out together\./)
-    expect(players).toMatch(/\*\*most lives left\*\*, then the \*\*biggest season point margin\*\*/)
+    // Only the two Sunday games are picked, so only they settle the week.
+    expect(new Set(picksIn(14).map((p) => p.gameId))).toEqual(new Set(SUNDAY))
   })
 
-  it('“Cindy plus 158, Dominic plus 138, Tracy plus 117. Last week Tracy led Dominic by a safety. Now she trails him by three touchdowns”', () => {
-    expect(margin('Cindy Mendoza', 13)).toBe(158)
-    expect(margin('Dominic Green', 13)).toBe(138)
-    expect(margin('Tracy Nelson', 13)).toBe(117)
-    expect(margin('Tracy Nelson', 12) - margin('Dominic Green', 12)).toBe(2)
-    expect(margin('Dominic Green', 13) - margin('Tracy Nelson', 13)).toBe(21)
+  it('“Two funerals and a trophy in one afternoon”: both Sunday games kick off at the same time', () => {
+    const times = SUNDAY.map((id) => gamesById.get(id)!.kickoffAt)
+    expect(new Set(times).size).toBe(1)
   })
 
-  it('“Week 14: DM me your pick on Teams before 7:10 PM Thursday, December 10 … there are still only four left”', () => {
-    expect(at(lockOf(14).toISOString())).toBe('Thursday, December 10 at 7:10 PM')
-    expect([...after.values()].reduce((a, b) => a + b, 0)).toBe(4)
+  it('callout: “both kick off Sunday, December 13, at noon Central. Week 15 picks lock Thursday, December 17, at 7:10 PM Central, five minutes before San Francisco at the Chargers. A missing pick still costs a life”', () => {
+    for (const id of SUNDAY)
+      expect(at(gamesById.get(id)!.kickoffAt)).toBe('Sunday, December 13 at 12:00 PM')
+    expect(at(lockOf(15).toISOString())).toBe('Thursday, December 17 at 7:10 PM')
+    const opener = week(15)[0]!
+    expect(opener.id).toBe('2026-w15-SF-at-LAC')
+    expect(new Date(opener.kickoffAt).getTime() - lockOf(15).getTime()).toBe(5 * 60_000)
+    const settings = (
+      season as unknown as { league: { settings: { missingPickCountsAsMiss: boolean } } }
+    ).league.settings
+    expect(settings.missingPickCountsAsMiss).toBe(true)
   })
 
-  it('names nobody who is not part of the week: no Joey, no Maya', () => {
-    expect(body).not.toMatch(/Joey|Maya|Bears/)
-  })
-
-  it('names no week 14 pick: no paragraph naming a player names the team they took', () => {
-    // Week 14 picks arrive while this note is up; it was written before them and
-    // must not give one away. (The app reveals them itself at the lock.) A
-    // failure here after a pick is recorded means: read that paragraph again.
-    const words: Record<string, RegExp> = {
-      ARI: /Arizona|Cardinals/,
-      ATL: /Atlanta|Falcons/,
-      BAL: /Baltimore|Ravens/,
-      BUF: /Buffalo|Bills/,
-      CAR: /Carolina|Panthers/,
-      CHI: /Chicago|Bears/,
-      CIN: /Cincinnati|Bengals/,
-      CLE: /Cleveland|Browns/,
-      DAL: /Dallas|Cowboys/,
-      DEN: /Denver|Broncos/,
-      DET: /Detroit|Lions/,
-      GB: /Green Bay|Packers/,
-      HOU: /Houston|Texans/,
-      IND: /Indianapolis|Colts/,
-      JAX: /Jacksonville|Jaguars/,
-      KC: /Kansas City|Chiefs/,
-      LAC: /Chargers/,
-      LAR: /Rams/,
-      LV: /Las Vegas|Raiders/,
-      MIA: /Miami|Dolphins/,
-      MIN: /Minnesota|Vikings/,
-      NE: /New England|Patriots/,
-      NO: /New Orleans|Saints/,
-      NYG: /Giants/,
-      NYJ: /Jets/,
-      PHI: /Philadelphia|Eagles/,
-      PIT: /Pittsburgh|Steelers/,
-      SEA: /Seattle|Seahawks/,
-      SF: /San Francisco|49ers/,
-      TB: /Tampa|Buccaneers|Bucs/,
-      TEN: /Tennessee|Titans/,
-      WAS: /Washington|Commanders/,
+  it('names only the three players still alive, and nobody who is out', () => {
+    const alive = ['Cindy', 'Dominic', 'Tracy']
+    const text = paragraphs.join(' ')
+    for (const first of alive) expect(text).toContain(first)
+    for (const p of season.profiles) {
+      const first = p.displayName.split(' ')[0]!
+      if (alive.includes(first)) continue
+      expect(text, first).not.toMatch(new RegExp(`\\b${first}\\b`))
     }
-    for (const pick of picksIn(14)) {
-      const first = nameOf(pick.playerId).split(' ')[0]!
-      const team = words[pick.teamId]
-      expect(team, pick.teamId).toBeDefined()
-      for (const para of paragraphs.filter((x) => x.includes(first)))
-        expect(para, `${first}: ${pick.teamId}`).not.toMatch(team!)
-    }
-    // The guard can see a leak.
-    expect('Cindy took Denver').toMatch(words.DEN!)
+    expect(body).not.toMatch(/Joey|Maya/)
   })
 
   it('says nothing of messages or pick times', () => {

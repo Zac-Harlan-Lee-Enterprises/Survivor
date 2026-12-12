@@ -629,8 +629,8 @@
   {
     "id": "commish-message-beyond",
     "category": "content",
-    "description": "The commissioner's note (Word from the late commissioner) carries the week 13 review in the voice of the message from beyond, short and joke-first: nobody died, so Death swaps the boater for the pocket watch; Denver, mocked for 5 points, scores 41 for Cindy and Dominic; Tracy alone on Tampa Bay against the 1\u201311 Chargers; Philadelphia losing 39\u201338 a week after winning 39\u201338; three left, four lives, the tiebreaker margins; plus a set-apart week 14 pick instruction. Every factual claim is asserted against the pinned finals, scoring plays, turnovers and picks. Shown for weeks 1\u201314.",
-    "verification": "npx vitest run src/components/LeagueMessage.test.tsx tests/unit/leagueMessageFacts.test.ts",
+    "description": "The commissioner's note (Word from the late commissioner) carries the week 14 picks note in the voice of the message from beyond, short and joke-first, once all three picks are public: Miami (1\u201311) and Tennessee (2\u201310) have three wins between them, up from two; Cindy and Tracy on Chicago at Miami (Cindy has picked Miami's opponent in eight of its thirteen games), the league 60 picks against Miami before this week and wrong twice, both in week 7; Dominic alone on Detroit, after Chicago beat Detroit 39\u201335 in week 12; what Sunday costs (Chicago loses: Cindy down to one life and Tracy out; Detroit loses: Dominic out; both lose: Cindy champion, having lost); plus a set-apart callout with the Sunday kickoffs and the week 15 lock. No week 14 result is stated and nothing about how or when a pick was sent. Every factual claim is asserted against the pinned finals, the schedule, the picks and the engine. Shown for weeks 1\u201314.",
+    "verification": "npx vitest run src/components/LeagueMessage.test.tsx tests/unit/leagueMessageFacts.test.ts src/domain/rules/engine.test.ts",
     "priority": 1,
     "hermetic": true,
     "passes": true
