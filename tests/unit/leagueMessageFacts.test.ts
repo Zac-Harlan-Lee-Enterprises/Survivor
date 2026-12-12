@@ -130,14 +130,21 @@ describe('the commissioner’s week 14 picks note states only true things', () =
   })
 
   it('“Death asked if there is a rule against picking on the weak. I wrote the rules. There is not”', () => {
-    const doc = readFileSync(new URL('../../docs/survivor-rules.md', import.meta.url), 'utf8')
-    const players = doc.slice(
-      doc.indexOf('<!-- begin-player-rules -->'),
-      doc.indexOf('<!-- end-player-rules -->'),
-    )
-    // The one rule on which team a player may take is the no-repeat rule.
-    expect(players).toMatch(/team/i)
-    expect(players).not.toMatch(/\b(underdog|favou?rite|weak|worst|bottom)\b/i)
+    // validatePick accepts picks on and against winless teams regardless of
+    // record: src/domain/rules/picks.test.ts, "does not care how good either
+    // team is". Here: no rejection code it can return is about team strength.
+    const source = readFileSync(new URL('../../src/domain/rules/picks.ts', import.meta.url), 'utf8')
+    const codes = [...source.matchAll(/code: '([A-Z_]+)'/g)].map((m) => m[1]!)
+    expect(codes).toContain('TEAM_ALREADY_USED')
+    expect(codes.length).toBeGreaterThan(5)
+    for (const code of codes) expect(code).not.toMatch(/WEAK|STRONG|RECORD|RANK|WINLESS|FAVOU?RITE/)
+    // And the week 14 picks themselves are teams their players had not used.
+    for (const p of picksIn(14))
+      expect(
+        season.picks.filter(
+          (q) => q.playerId === p.playerId && q.week < 14 && q.teamId === p.teamId,
+        ),
+      ).toHaveLength(0)
   })
 
   it('“Cindy has now picked whoever plays Miami in eight of its thirteen games”', () => {
