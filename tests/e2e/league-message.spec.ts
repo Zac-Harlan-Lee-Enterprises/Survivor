@@ -31,18 +31,17 @@ test.describe('word from the commissioner', () => {
   })
 
   /**
-   * The pick instruction is the one line that costs someone a life if they
-   * miss it, so it is asserted apart from the banter: where to send it, when
-   * it locks, what missing costs.
+   * The callout is the one part somebody will come back to: when the picked
+   * games kick off, when week 15 locks, and what a missing pick costs.
    */
-  test('tells everyone where to send a pick, when it locks, and what missing costs', async ({
+  test('tells everyone when the games kick off, when week 15 locks, and what missing costs', async ({
     page,
   }) => {
     await resetDemo(page)
     const note = page.locator('section[aria-labelledby="league-message-title"]')
     await expect(note).toBeVisible()
-    await expect(note).toContainText(/pick on Teams/i)
-    await expect(note).toContainText(/\d\d?:\d\d (AM|PM)/i)
+    await expect(note).toContainText(/kick off Sunday, December 13, at noon Central/i)
+    await expect(note).toContainText(/Week 15 picks lock Thursday, December 17, at 7:10 PM/i)
     await expect(note).toContainText(/costs a life/i)
   })
 

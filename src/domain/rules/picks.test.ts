@@ -31,6 +31,39 @@ describe('validatePick', () => {
     if (result.ok) expect(result.game.id).toBe('g-2-DEN-KC')
   })
 
+  it('does not care how good either team is: picks on and against winless teams are accepted', () => {
+    // Miami and Tennessee lose weeks 1-3; Chicago and Detroit are unbeaten. In
+    // week 4 Ann takes Chicago at Miami and Bob takes Detroit at home to
+    // Tennessee (the league's week 14 picks), and each could just as well take
+    // the winless team itself.
+    const b = scenario().players('ann', 'bob')
+    const beaters: [string, string][] = [
+      ['BUF', 'HOU'],
+      ['NYJ', 'IND'],
+      ['SF', 'JAX'],
+    ]
+    beaters.forEach(([x, y], i) => {
+      const w = i + 1
+      b.game(w, 'MIA', x, { final: x }).game(w, 'TEN', y, { final: y })
+      b.pick('ann', w, x).pick('bob', w, y)
+    })
+    const snap = b
+      .game(4, 'CHI', 'MIA', { kickoff: kickoffFor(4, 0) })
+      .game(4, 'TEN', 'DET', { kickoff: kickoffFor(4, 0) })
+      .build()
+    const now = kickoffFor(4, -24)
+    const evaluation = evaluateSeason(snap, { now })
+    for (const [playerId, teamId] of [
+      ['ann', 'CHI'],
+      ['bob', 'DET'],
+      ['ann', 'MIA'],
+      ['bob', 'TEN'],
+    ] as const) {
+      const result = validatePick(snap, evaluation, { playerId, week: 4, teamId }, now)
+      expect(result.ok, `${playerId} ${teamId}`).toBe(true)
+    }
+  })
+
   it('rejects a team the player already used', () => {
     const snap = base().game(2, 'GB', 'ARI').build()
     const now = kickoffFor(2, -24)
