@@ -24,7 +24,7 @@ const WEEK_14_PICKS: { heading: string; lines: string[]; callout?: string } = {
     'All three picks are in, and all three of you went shopping among the poor. Miami are 1–11 and Tennessee 2–10, so your two opponents have three wins between them. Last week it was two. The league is moving upmarket. Death asked if there is a rule against picking on the weak. I wrote the rules. There is not.',
     'Cindy and Tracy both took Chicago, at Miami. Cindy has now picked whoever plays Miami in eight of its thirteen games. She is not a fan. She is a creditor.',
     'With them, the league has picked against Miami 62 times. Miami has been right twice, both in week 7, the only game it has won. It is very proud.',
-    'Dominic took Detroit, alone, at home to Tennessee. Chicago and Detroit met in week 12 and Chicago won 39–35. They have agreed to settle it by each going after someone smaller, and so have you.',
+    'Dominic took Detroit, alone, at home to Tennessee. Detroit has lost three games all year: Buffalo, Carolina and Chicago. Tennessee is not on the list. Dominic is trusting the process of elimination. Death says it is his favourite process.',
     'What Sunday costs. If Chicago loses, Cindy and Tracy lose together and only one of them is buried. If Detroit loses, Dominic goes. If both lose, Tracy and Dominic go and Cindy wins the league, having lost. Two funerals and a trophy in one afternoon. Death says it is the most efficient day he has had.',
   ],
   // Set apart from the banter: the one thing in the note somebody will want to

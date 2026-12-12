@@ -183,11 +183,18 @@ describe('the commissioner’s week 14 picks note states only true things', () =
     expect(winnerOf('2026-w07-MIA-at-NYJ')).toBe('MIA')
   })
 
-  it('“Dominic took Detroit, alone … Chicago and Detroit met in week 12 and Chicago won 39–35”', () => {
+  it('“Dominic took Detroit, alone, at home to Tennessee. Detroit has lost three games all year: Buffalo, Carolina and Chicago. Tennessee is not on the list”', () => {
     expect(on(14, 'DET')).toEqual(['Dominic'])
-    expect(on(14, 'CHI')).not.toContain('Dominic')
-    expect(FINALS['2026-w12-CHI-at-DET']).toEqual([39, 35])
-    expect(winnerOf('2026-w12-CHI-at-DET')).toBe('CHI')
+    const det = gamesById.get(TEN_AT_DET)!
+    expect([det.awayTeamId, det.homeTeamId]).toEqual(['TEN', 'DET'])
+    expect(recordIsWhole('DET')).toBe(true)
+    expect(record('DET', WEEK)).toBe('9-3')
+    const losses = gamesOf('DET')
+      .filter((g) => g.week <= WEEK)
+      .filter((g) => winnerOf(g.id) !== 'DET')
+    const beatenBy = losses.map((g) => (g.homeTeamId === 'DET' ? g.awayTeamId : g.homeTeamId))
+    expect(beatenBy).toEqual(['BUF', 'CAR', 'CHI'])
+    expect(beatenBy).not.toContain('TEN')
   })
 
   it('“If Chicago loses, Cindy and Tracy lose together and only one of them is buried. If Detroit loses, Dominic goes”', () => {
