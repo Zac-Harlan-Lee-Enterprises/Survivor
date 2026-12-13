@@ -140,7 +140,7 @@ Ports are deliberately unusual (`build/ports.json`: dev 5891, pages 5892, test 5
 | `build/linkPreview.ts` | Pure builder of those tags; absolute `og:url` / `og:image` come from the build's base path plus the site origin. See docs/github-pages.md. |
 | `scripts/render-og-image.mjs` | Renders `public/og-image.png` (1200x630: league name, tagline, shield; no member). `npm run og:render`. |
 | `backend/src/app.ts` | Lambda router; `/public/*` anonymous GETs, everything else JWT. |
-| `backend/src/import/seasonImport.ts` | Loads the shipped season (`demo-season.json`) into the connected-mode table. Re-runnable: adds only what is missing (league and season last, each row and its index row only if absent so a half-written pair is repaired; a pick is written in one atomic write that also checks its delete tombstone; weeks, picks, results, profiles and headshots are never overwritten, a deleted pick or removed headshot is not brought back); refuses duplicate, malformed and unknown-playerId emails, and a source that still has sealed picks (`hiddenPicks` stubs, ZT-9: run the import only after they are promoted into the season file), before writing. |
+| `backend/src/import/seasonImport.ts` | Loads the shipped season into the connected-mode table; re-runnable. What a re-run does and refuses is listed once, in docs/connected-mode-deploy-plan.md, "Before the real run" (and "Sealed picks"). |
 | `scripts/import-season.ts` | CLI for the above (`npm run api:import`, `--dry-run` first); the emails file lives outside the repo. |
 | `backend/src/lib/keys.ts` | Single-table DynamoDB key design. |
 | `infra/template.yaml` | SAM: table, bucket, Cognito, HTTP API, functions, schedule. |

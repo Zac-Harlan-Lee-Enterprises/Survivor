@@ -443,8 +443,12 @@ describe('season import', () => {
     await importSeason(repo, fixture, base)
     const gone = fixture.picks[0]!
     await repo.deletePick('2026', gone.playerId, gone.week, AT)
-    repo.isPickDeleted = async () => false // a stale read of the tombstone
-    await importSeason(repo, fixture, base)
+    // The first look at the tombstone is stale; the write's own check then loses the race.
+    const real = repo.isPickDeleted.bind(repo)
+    let looks = 0
+    repo.isPickDeleted = async (...a) => (++looks === 1 ? false : real(...a))
+    const again = await importSeason(repo, fixture, base)
+    expect(again.picksDeleted).toBe(1)
     expect(
       (await repo.listPicks('2026')).some(
         (x) => x.playerId === gone.playerId && x.week === gone.week,

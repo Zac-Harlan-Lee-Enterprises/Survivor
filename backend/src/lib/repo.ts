@@ -247,7 +247,7 @@ export class LeagueRepo {
     )
   }
 
-  /** Unconditional write for commissioner corrections and imports. */
+  /** Unconditional write for commissioner corrections. */
   async forcePick(pick: Pick): Promise<void> {
     await this.store.put({ ...K.pick(pick.seasonId, pick.playerId, pick.week), ...pick })
   }

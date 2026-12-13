@@ -16,6 +16,28 @@ import {
   type TableStore,
 } from './store'
 
+/**
+ * True only when a write failed because one of ITS conditions was false. A cancelled
+ * transaction is also cancelled for conflicts, throttling and validation errors; those
+ * are not "already there" and must surface, so the caller fails loudly and a re-run repairs it.
+ */
+function isConditionOnly(reasons: Array<{ Code?: string } | undefined>): boolean {
+  // At least one false condition, and no other reason (conflict, throttle, validation...).
+  const codes = reasons.map((r) => r?.Code ?? 'None')
+  return (
+    codes.includes('ConditionalCheckFailed') &&
+    codes.every((c) => c === 'ConditionalCheckFailed' || c === 'None')
+  )
+}
+
+export function isConditionFailure(err: unknown): boolean {
+  const e = err as { name?: string; CancellationReasons?: Array<{ Code?: string } | undefined> }
+  if (e?.name === 'ConditionalCheckFailedException') return true
+  if (e?.name === 'TransactionCanceledException')
+    return isConditionOnly(e.CancellationReasons ?? [])
+  return false
+}
+
 /** DynamoDB implementation of TableStore (one on-demand table). */
 export class DynamoStore implements TableStore {
   private readonly doc: DynamoDBDocumentClient
@@ -81,9 +103,7 @@ export class DynamoStore implements TableStore {
         }),
       )
     } catch (err) {
-      const name = (err as { name?: string }).name
-      if (name === 'ConditionalCheckFailedException' || name === 'TransactionCanceledException')
-        throw new ConditionFailed()
+      if (isConditionFailure(err)) throw new ConditionFailed()
       throw err
     }
   }
