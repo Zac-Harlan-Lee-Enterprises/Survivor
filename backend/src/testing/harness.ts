@@ -69,7 +69,14 @@ export interface Harness {
   call: (
     method: string,
     path: string,
-    opts?: { body?: unknown; sub?: string; email?: string; query?: Record<string, string> },
+    opts?: {
+      body?: unknown
+      sub?: string
+      email?: string
+      /** Cognito's email_verified claim; defaults to true, as for commissioner-created users. */
+      emailVerified?: boolean
+      query?: Record<string, string>
+    },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- tests poke at arbitrary JSON
   ) => Promise<{ status: number; body: any }>
   /** Registers a Cognito identity for a player. */
@@ -124,7 +131,15 @@ export async function createHarness(
       requestContext: {
         http: { method },
         authorizer: opts.sub
-          ? { jwt: { claims: { sub: opts.sub, email: opts.email ?? `${opts.sub}@example.com` } } }
+          ? {
+              jwt: {
+                claims: {
+                  sub: opts.sub,
+                  email: opts.email ?? `${opts.sub}@example.com`,
+                  email_verified: String(opts.emailVerified ?? true),
+                },
+              },
+            }
           : undefined,
       } as never,
     })) as Exclude<APIGatewayProxyResultV2, string>

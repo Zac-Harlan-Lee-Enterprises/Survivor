@@ -23,11 +23,34 @@ const MeSchema = z.object({
   isCommissioner: z.boolean(),
 })
 
+/**
+ * Cognito's OIDC discovery document has no end_session_endpoint, so
+ * oidc-client-ts refuses to sign out ("No end session endpoint") and the
+ * Hosted UI session would outlive the click. Cognito's logout lives on the
+ * Hosted UI domain, which is also where its token endpoint is.
+ */
+export function withCognitoLogout<
+  T extends { end_session_endpoint?: string; token_endpoint?: string },
+>(metadata: T): T {
+  if (!metadata.end_session_endpoint && metadata.token_endpoint) {
+    metadata.end_session_endpoint = new URL('/logout', metadata.token_endpoint).href
+  }
+  return metadata
+}
+
 type UserManagerLike = {
-  getUser(): Promise<{ access_token: string; expires_at?: number; expired?: boolean } | null>
+  metadataService: {
+    getMetadata(): Promise<{ end_session_endpoint?: string; token_endpoint?: string }>
+  }
+  getUser(): Promise<{
+    access_token: string
+    id_token?: string
+    expires_at?: number
+    expired?: boolean
+  } | null>
   signinRedirect(args?: { state?: unknown }): Promise<void>
   signinCallback(): Promise<unknown>
-  signoutRedirect(): Promise<void>
+  signoutRedirect(args?: { extraQueryParams?: Record<string, string> }): Promise<void>
   removeUser(): Promise<void>
   events: { addUserLoaded(cb: () => void): void; addUserUnloaded(cb: () => void): void }
 }
@@ -67,7 +90,11 @@ export function createOidcAuth(
     const m = await getManager()
     const user = await m.getUser()
     if (!user || user.expired) return null
-    return user.access_token
+    // The API is sent the ID token, not the access token: only the ID token
+    // carries the email claim the API links a first sign-in with (a Cognito
+    // access token has none), and the HTTP API JWT authorizer accepts it
+    // because its `aud` is the app client id.
+    return user.id_token ?? null
   }
 
   const refreshSession = async (): Promise<void> => {
@@ -97,7 +124,10 @@ export function createOidcAuth(
     },
     async signOut() {
       const m = await getManager()
-      await m.signoutRedirect()
+      // The metadata object is cached by the library, so fixing it in place sticks.
+      withCognitoLogout(await m.metadataService.getMetadata())
+      // Cognito's /logout wants logout_uri (it ignores the standard post_logout_redirect_uri).
+      await m.signoutRedirect({ extraQueryParams: { logout_uri: options.redirectUri } })
     },
     async handleCallback() {
       const params = new URLSearchParams(window.location.search)

@@ -245,7 +245,7 @@
   {
     "id": "rules-pick-visibility",
     "category": "functional",
-    "description": "Picks are hidden from every viewer until the week's shared deadline \u2014 the commissioner included, since a competing commissioner would otherwise see rivals' picks while their own was still changeable. Own picks always visible. Administration uses a separate commissioner-only route. In local commissioner mode (demo AND not read-only \u2014 one browser on one machine, readable by nobody else) the operator sees every pick immediately, signed out or as commissioner, in the grid and league views as well as the admin panel, whose toggle still hides them on demand. Signing in AS A PLAYER still conceals their rivals, so asking what one player sees is answered honestly. The published read-only build and connected mode (which redacts server-side, beyond any browser flag) conceal from everyone until the deadline.",
+    "description": "Picks are hidden from every viewer until the week's shared deadline — the commissioner included, since a competing commissioner would otherwise see rivals' picks while their own was still changeable. Own picks always visible. Administration uses a separate commissioner-only route. In local commissioner mode (demo AND not read-only — one browser on one machine, readable by nobody else) the operator sees every pick immediately, signed out or as commissioner, in the grid and league views as well as the admin panel, whose toggle still hides them on demand. Signing in AS A PLAYER still conceals their rivals, so asking what one player sees is answered honestly. The published read-only build and connected mode (which redacts server-side, beyond any browser flag) conceal from everyone until the deadline.",
     "verification": "npx vitest run src/domain/rules/picks.test.ts backend/src/routes/routes.test.ts -t 'visib|redact|admin route' --reporter=dot && npx playwright test --project=chromium -g 'rivals'",
     "priority": 1,
     "hermetic": false,
@@ -358,9 +358,7 @@
     "priority": 2,
     "hermetic": true,
     "passes": true,
-    "depends_on": [
-      "build-static-output"
-    ]
+    "depends_on": ["build-static-output"]
   },
   {
     "id": "e2e-pages-subpath-refresh",
@@ -419,7 +417,7 @@
   {
     "id": "headshots-real-photos",
     "category": "visual",
-    "description": "Players' headshots are real photos, imported from the commissioner's photos by npm run headshots:import (EXIF-aware, face-aware square crop, 128px + 512px WebP). A player with no photo carries no image and falls back to the neutral default avatar \u2014 no generated stand-in ever poses as someone's face, and no profile ever points at an image that is not there.",
+    "description": "Players' headshots are real photos, imported from the commissioner's photos by npm run headshots:import (EXIF-aware, face-aware square crop, 128px + 512px WebP). A player with no photo carries no image and falls back to the neutral default avatar — no generated stand-in ever poses as someone's face, and no profile ever points at an image that is not there.",
     "verification": "test -f public/headshots/default.svg && test -f public/headshots/manifest.json && jq -e '[.images[] | select(.contentType != \"image/webp\")] | length == 0' src/data/demo/fixtures/demo-season.json >/dev/null && jq -e '[.images[]] | length >= 9' src/data/demo/fixtures/demo-season.json >/dev/null && jq -e '([.profiles[] | select(.imageId != null) | .imageId] - [.images[].id]) | length == 0' src/data/demo/fixtures/demo-season.json",
     "priority": 2,
     "hermetic": true,
@@ -428,7 +426,7 @@
   {
     "id": "import-report-sample",
     "category": "functional",
-    "description": "The CSV import CLI validates a players\u00d7weeks sheet against the schedule and rules and writes a Markdown report (ambiguous teams, reuse, missing picks, byes, loss markers).",
+    "description": "The CSV import CLI validates a players×weeks sheet against the schedule and rules and writes a Markdown report (ambiguous teams, reuse, missing picks, byes, loss markers).",
     "verification": "npm run -s import:report -- data/import/sample-league.csv --out node_modules/.tmp/report.md >/dev/null && npx vitest run src/domain/import --reporter=dot",
     "priority": 1,
     "hermetic": true,
@@ -464,11 +462,11 @@
   {
     "id": "infra-sam-validate",
     "category": "quality",
-    "description": "sam validate --lint passes (requires the AWS SAM CLI, not installed on this machine).",
+    "description": "sam validate --lint passes on infra/template.yaml (needs the AWS SAM CLI: brew install aws-sam-cli; ZT-7 ran it, 1.175.0, and `sam build` too).",
     "verification": "sam validate --lint -t infra/template.yaml",
     "priority": 3,
     "hermetic": false,
-    "passes": false
+    "passes": true
   },
   {
     "id": "deploy-pages-live",
@@ -500,7 +498,7 @@
   {
     "id": "live-scores-on-the-slate",
     "category": "functional",
-    "description": "The league page shows scores as games are played, with where each game is up to ('3rd 5:21'), and pulses the score that just changed. Polling is driven by kickoff times (weekIsLive) rather than stored status, and runs for every reader \u2014 so the published GitHub Pages site refreshes itself instead of only the commissioner's machine. The live clock rides on SyncSummary.liveDetail and is never persisted.",
+    "description": "The league page shows scores as games are played, with where each game is up to ('3rd 5:21'), and pulses the score that just changed. Polling is driven by kickoff times (weekIsLive) rather than stored status, and runs for every reader — so the published GitHub Pages site refreshes itself instead of only the commissioner's machine. The live clock rides on SyncSummary.liveDetail and is never persisted.",
     "verification": "npx vitest run src/domain/rules/live.test.ts src/features/league-home/GameRow.test.tsx src/data/demo/sync.test.ts >/dev/null 2>&1 && grep -q 'export function weekIsLive' src/domain/rules/live.ts && grep -q 'useLiveScores(snapshot' src/features/league-home/LeagueHome.tsx && grep -q 'animate-score-bump' src/features/league-home/LeagueHome.tsx && grep -q 'score-bump' src/styles/index.css && ! grep -q 'statusDetail' src/domain/models.ts",
     "priority": 2,
     "hermetic": true,
@@ -523,9 +521,7 @@
     "priority": 3,
     "hermetic": false,
     "passes": false,
-    "depends_on": [
-      "connected-mode-deployed"
-    ]
+    "depends_on": ["connected-mode-deployed"]
   },
   {
     "id": "graveyard-headstones",
@@ -539,7 +535,7 @@
   {
     "id": "slate-point-spreads",
     "category": "functional",
-    "description": "Games on the league page's slate that have not kicked off show the current point spread (\"DAL \u22129.5\", or \"Pick'em\") read fresh from ESPN, as a data point for picking. Favourite and number only: no sportsbook name or logo, no prices, no links. Spoken in words for screen readers; dropped once the game starts. Commissioner's decision 2026-10-08.",
+    "description": "Games on the league page's slate that have not kicked off show the current point spread (\"DAL −9.5\", or \"Pick'em\") read fresh from ESPN, as a data point for picking. Favourite and number only: no sportsbook name or logo, no prices, no links. Spoken in words for screen readers; dropped once the game starts. Commissioner's decision 2026-10-08.",
     "verification": "npx vitest run src/domain/nfl/espn.test.ts src/features/league-home/GameRow.test.tsx && npx playwright test tests/e2e/live-scores.spec.ts -g 'point spread'",
     "priority": 2,
     "hermetic": true,
@@ -629,7 +625,7 @@
   {
     "id": "commish-message-beyond",
     "category": "content",
-    "description": "The commissioner's note (Word from the late commissioner) carries the week 14 picks note in the voice of the message from beyond, short and joke-first, once all three picks are public: Miami (1\u201311) and Tennessee (2\u201310) have three wins between them, up from two; Cindy and Tracy on Chicago at Miami (Cindy has picked Miami's opponent in eight of its thirteen games), the league 60 picks against Miami before this week and wrong twice, both in week 7; Dominic alone on Detroit at home to Tennessee, Detroit having lost only to Buffalo, Carolina and Chicago; what Sunday costs (Chicago loses: Cindy down to one life and Tracy out; Detroit loses: Dominic out; both lose: Cindy champion, having lost); plus a set-apart callout with the Sunday kickoffs and the week 15 lock. No week 14 result is stated and nothing about how or when a pick was sent. Every factual claim is asserted against the pinned finals, the schedule, the picks and the engine. Shown for weeks 1\u201314.",
+    "description": "The commissioner's note (Word from the late commissioner) carries the week 14 picks note in the voice of the message from beyond, short and joke-first, once all three picks are public: Miami (1–11) and Tennessee (2–10) have three wins between them, up from two; Cindy and Tracy on Chicago at Miami (Cindy has picked Miami's opponent in eight of its thirteen games), the league 60 picks against Miami before this week and wrong twice, both in week 7; Dominic alone on Detroit at home to Tennessee, Detroit having lost only to Buffalo, Carolina and Chicago; what Sunday costs (Chicago loses: Cindy down to one life and Tracy out; Detroit loses: Dominic out; both lose: Cindy champion, having lost); plus a set-apart callout with the Sunday kickoffs and the week 15 lock. No week 14 result is stated and nothing about how or when a pick was sent. Every factual claim is asserted against the pinned finals, the schedule, the picks and the engine. Shown for weeks 1–14.",
     "verification": "npx vitest run src/components/LeagueMessage.test.tsx tests/unit/leagueMessageFacts.test.ts src/domain/rules/engine.test.ts",
     "priority": 1,
     "hermetic": true,
@@ -640,6 +636,24 @@
     "category": "ui",
     "description": "The champion's celebration, once per page load when the winner is on screen: the page dims round them, a shaft of light comes down, a gold ring draws round their headshot, a laurel of every team they picked (week order, lost weeks greyed) settles round them, gold leaf falls, then confetti, camera flashes (at most three a second) and gold fireworks, to a looping fanfare with a sound switch. The league home hangs their banner (unrolled, swaying) with a citation of their season; the profile shows the citation; their headshot wears a gold crown on every page; /champions hangs every season's banner under the league trophy, the champion's name on its plaque. Reduced motion gets the banner, crown and citation, no scene.",
     "verification": "npx vitest run src/components/crowning.test.ts src/components/useConfetti.test.tsx src/components/music.test.ts src/components/finale.test.ts src/components/Headshot.test.tsx src/components/Trophy.test.tsx src/lib/citations.test.ts src/lib/champions.test.ts && npx playwright test tests/e2e/champion.spec.ts",
+    "priority": 2,
+    "hermetic": true,
+    "passes": true
+  },
+  {
+    "id": "connected-member-flow-local",
+    "category": "functional",
+    "description": "ZT-7: the whole member journey (sign in by own account, enter and change a pick, hidden from others, refused after the deadline / for a used team / a bye / when eliminated, commissioner correction, audit) passes through the real browser adapters against the real API code with an in-memory table.",
+    "verification": "npx vitest run backend/src/e2e",
+    "priority": 2,
+    "hermetic": true,
+    "passes": true
+  },
+  {
+    "id": "connected-season-import-parity",
+    "category": "functional",
+    "description": "ZT-7: importing the shipped season (roster, headshot keys, schedule, picks, pinned finals) into the connected-mode table yields the same standings as the published site, and a second run overwrites nothing.",
+    "verification": "npx vitest run backend/src/import",
     "priority": 2,
     "hermetic": true,
     "passes": true

@@ -65,6 +65,8 @@ export function parseBody<T>(
 export interface Identity {
   sub: string
   email: string | null
+  /** Cognito's email_verified claim (API Gateway passes it as the string "true"). */
+  emailVerified: boolean
 }
 
 /** Claims come from the API Gateway JWT authorizer (Cognito), never from the request body. */
@@ -74,7 +76,8 @@ export function identityOf(event: Pick<EventLike, 'requestContext'>): Identity |
   const sub = typeof claims?.sub === 'string' ? claims.sub : null
   if (!sub) return null
   const email = typeof claims?.email === 'string' ? claims.email.toLowerCase() : null
-  return { sub, email }
+  const verified = claims?.email_verified
+  return { sub, email, emailVerified: verified === true || verified === 'true' }
 }
 
 export function errorResponse(err: unknown): APIGatewayProxyResultV2 {

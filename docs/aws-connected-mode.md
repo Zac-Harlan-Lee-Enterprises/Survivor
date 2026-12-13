@@ -25,12 +25,14 @@ Note the stack outputs: `ApiUrl`, `CognitoAuthority`, `CognitoClientId`, `Images
 
 ## Seed the league
 
+> To load an existing season (roster, headshots, schedule, picks, results) use `npm run api:import` instead, described in [connected-mode-deploy-plan.md](connected-mode-deploy-plan.md), which is also the ordered, complete deploy procedure. The seed below creates only an empty league and members.
+
 ```bash
 cp infra/seed.example.json infra/seed.json          # your league, season, members (emails!)
 TABLE_NAME=<TableName> AWS_REGION=<region> npm run api:seed -- infra/seed.json
 ```
 
-Then create each member as a Cognito user with the **same email** (Console → User pool → Create user, or `aws cognito-idp admin-create-user`). On first sign-in the API links the Cognito identity to the player by email and stores the link.
+Then create each member as a Cognito user with the **same email** and `email_verified=true` (`aws cognito-idp admin-create-user`; the API links a first sign-in only by a verified email). On first sign-in the API links the Cognito identity to the player by email and stores the link.
 
 ## Point the site at the API
 
@@ -51,14 +53,14 @@ Push to `main` (or re-run the Pages workflow). For local development put the sam
 
 ```bash
 VITE_API_BASE_URL=<ApiUrl> bash scripts/verify-connected.sh            # public reads
-SURVIVOR_TOKEN=<access token> SURVIVOR_PLAYER_ID=<id> bash scripts/verify-connected.sh --image   # headshot round-trip
+SURVIVOR_TOKEN=<ID token> SURVIVOR_PLAYER_ID=<id> bash scripts/verify-connected.sh --image   # headshot round-trip
 ```
 
 Registry entries `connected-mode-deployed` and `connected-image-upload-real` use these.
 
 ## Security properties
 
-- **No secrets in the browser.** The app client has no secret; tokens are the user's own. Provider keys live in SSM (read by the Lambda).
+- **No secrets in the browser.** The app client has no secret; tokens are the user's own. The API is sent the user's ID token (a Cognito access token has no email claim). Provider keys live in SSM (read by the Lambda).
 - **Rules enforced server-side.** `PUT /seasons/{id}/picks/{week}` re-runs `validatePick` with the server clock and writes conditionally on the pick version; commissioner routes check the membership role in DynamoDB.
 - **Redaction server-side.** The snapshot the API returns already hides other players' unlocked picks; player emails never leave the API.
 - **Uploads are policy-bound.** Presigned POSTs pin key, content type and size; `finalize` HEADs the objects and deletes anything that does not match.

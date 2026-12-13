@@ -44,6 +44,19 @@ describe('authentication and identity', () => {
     expect(c.body.isCommissioner).toBe(true)
   })
 
+  it('does not link a first sign-in whose email Cognito has not verified', async () => {
+    const r = await h.call('GET', '/me', {
+      sub: 'sub-ann',
+      email: 'ann@example.com',
+      emailVerified: false,
+    })
+    expect(r.status).toBe(401)
+    // Nothing was stored, so the verified sign-in still links cleanly afterwards.
+    expect((await h.call('GET', '/me', { sub: 'sub-ann', email: 'ann@example.com' })).status).toBe(
+      200,
+    )
+  })
+
   it('rejects unknown identities and anonymous writes', async () => {
     expect(
       (await h.call('GET', '/me', { sub: 'nobody', email: 'nobody@example.com' })).status,

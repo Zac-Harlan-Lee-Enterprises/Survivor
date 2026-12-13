@@ -1,0 +1,156 @@
+# Connected mode: deploy plan (ZT-7)
+
+Goal: league members sign in with their own account and enter their own picks; the server enforces the rules; the commissioner can still correct anything, audited. This page is the ordered plan for a human to run. **Nothing here has been run against a cloud account.** What was and was not proven is listed at the end.
+
+## Decisions the owner makes first
+
+1. **Which AWS account and region?** (The stack, its table, bucket and user pool live there. Example below uses `us-east-1`, the template's default.)
+2. **Results from where?** `NflProvider=espn` (the same public ESPN scoreboard the site uses today, polled every 15 minutes, unofficial and may change) or `manual` (commissioner types every result). Recommended: `espn`, with manual entry as the fallback that always works.
+3. **Who gets an account now?** Only 3 members are still alive this season (weeks 15 to 18 remain), and the server refuses eliminated members' picks. Invite the 3 survivors and the commissioner now, or all 30 so everyone can sign in and see their record.
+4. **Cut over this season or next?** Switching the published site to connected mode ends the "commissioner records picks through a pull request" flow for everyone. A half-season cutover is supported (the import loads everything so far); starting next season on a fresh import is the lower-risk alternative.
+5. **Who runs the deploy?** `sam deploy`, the import and the Cognito invites are human actions under `AGENTS.md`. A GitHub Actions deploy workflow (OIDC role) does not exist and is not part of this plan; adding one is a separate decision.
+
+## What each step creates
+
+| Step | Command | Creates / changes |
+|------|---------|-------------------|
+| 1 Build | `npm ci && npm run api:build` | local `backend/dist/` only |
+| 2 Deploy stack | `sam deploy` | DynamoDB table (retained on delete, point-in-time recovery on), S3 images bucket (retained), Cognito user pool + Hosted UI domain + app client (no secret, no self sign-up), HTTP API with a Cognito JWT authorizer, two Lambda functions (api, sync), when `NflProvider=espn` an EventBridge schedule and its role |
+| 3 Import | `npm run api:import` | rows in that table, headshot objects in that bucket |
+| 4 Invite | `aws cognito-idp admin-create-user` | one Cognito user per invited member; Cognito emails each a temporary password |
+| 5 Verify, then rehearse a sign-in | `scripts/verify-connected.sh`, local site | nothing |
+| 6 Switch the site | six repository variables, re-run Pages | the published site now talks to the API |
+
+## Steps
+
+Requirements: Node 22+, the AWS SAM CLI (`brew install aws-sam-cli`), the AWS CLI, `jq`, and credentials for the chosen account in your shell. Keep the emails file **outside this repository** (it is public).
+
+### 1. Build
+
+```bash
+cd <repo> && npm ci && npm run validate && npm run api:build
+```
+
+### 2. Deploy the stack
+
+```bash
+cp infra/samconfig.example.toml infra/samconfig.toml   # gitignored
+# edit: region, and in parameter_overrides:
+#   SiteOrigin=https://zac-harlan-lee-enterprises.github.io
+#   SiteBasePath=/Survivor/
+#   CognitoDomainPrefix=<globally unique, lowercase, e.g. sunday-survivors-xxxx>
+#   DefaultLeagueId=league
+#   NflProvider=espn            (or manual)
+cd infra && sam validate --lint && sam build && sam deploy
+```
+
+`sam deploy` shows the change set first (`confirm_changeset = true`); read it. Note the stack outputs: `ApiUrl`, `CognitoAuthority`, `CognitoClientId`, `ImagesBaseUrl`, `TableName`, `UserPoolId`.
+
+### 3. Load this season
+
+Make the emails file (outside the repo):
+
+```bash
+npm run -s api:import -- --emails-template > ~/survivor-emails.json   # then fill in the addresses you have
+```
+
+Look before writing (no AWS needed; reads the public ESPN scoreboard):
+
+```bash
+npm run api:import -- --dry-run --emails ~/survivor-emails.json --results espn
+```
+
+Check the printed `standingsSummary.alive` matches the published leaderboard, and `weeksFailed` is empty. Then the real run:
+
+```bash
+export AWS_REGION=us-east-1 TABLE_NAME=<TableName> IMAGES_BUCKET=<bucket name from ImagesBaseUrl>
+npm run api:import -- --emails ~/survivor-emails.json --results espn --headshots public
+```
+
+It writes the league, season, 30 members, headshots (to `images/<id>/…`), 272 games, 210 picks and every final so far. It is safe to re-run (for example once an email is added, or ESPN was down for a week): it adds what is missing and never overwrites a pick, profile or result that is already there. Stop merging pick pull requests before this run; a pick that arrives afterwards is entered by the commissioner in the app, or the import run again.
+
+### 4. Invite members (each gets their own account)
+
+Cognito creates the user and emails them a temporary password; they choose their own on first sign-in. `email_verified=true` is required: the API links a first sign-in to the member only through a verified email that matches the one in the import.
+
+```bash
+jq -r 'to_entries[] | select(.value != "") | .value' ~/survivor-emails.json | while read -r e; do
+  aws cognito-idp admin-create-user --user-pool-id <UserPoolId> --username "$e" \
+    --user-attributes Name=email,Value="$e" Name=email_verified,Value=true \
+    --desired-delivery-mediums EMAIL
+done
+```
+
+Cognito's default sender is limited (about 50 emails a day) and can land in spam; tell members to look there. Resend with `--message-action RESEND`. The temporary password is valid 7 days.
+
+### 5. Verify before anyone is switched over
+
+```bash
+VITE_API_BASE_URL=<ApiUrl> bash scripts/verify-connected.sh
+```
+
+Then a real sign-in, locally, before the published site changes (`http://localhost:5891/` is a registered callback). Put the stack outputs in `.env.local` (`VITE_DATA_MODE=connected`, `VITE_API_BASE_URL`, `VITE_COGNITO_AUTHORITY`, `VITE_COGNITO_CLIENT_ID`, `VITE_IMAGE_BASE_URL`, `VITE_DEFAULT_LEAGUE_ID=league`), run `bash init.sh`, and sign in as the commissioner and as one invited member. Confirm: sign-in returns to the site, "Make my pick" saves and survives a reload, another member's pick is not visible before the deadline, sign-out really signs out. Then:
+
+```bash
+SURVIVOR_TOKEN=<commissioner's ID token> SURVIVOR_PLAYER_ID=zac-harlan VITE_API_BASE_URL=<ApiUrl> bash scripts/verify-connected.sh --image
+```
+
+### 6. Switch the published site
+
+Set these repository **variables** (not secrets; Settings, Secrets and variables, Actions, Variables):
+
+| Variable | Value |
+|----------|-------|
+| `VITE_DATA_MODE` | `connected` |
+| `VITE_API_BASE_URL` | `ApiUrl` |
+| `VITE_COGNITO_AUTHORITY` | `CognitoAuthority` |
+| `VITE_COGNITO_CLIENT_ID` | `CognitoClientId` |
+| `VITE_IMAGE_BASE_URL` | `ImagesBaseUrl` |
+| `VITE_DEFAULT_LEAGUE_ID` | `league` |
+
+Re-run the "Deploy to GitHub Pages" workflow on `main`. Connected mode is never read-only, so sign-in and the pick screen appear. Then flip `connected-mode-deployed` and `connected-image-upload-real` in `feature_list.json` only after their verifications pass.
+
+## Rollback
+
+- **Site only (seconds):** delete the `VITE_DATA_MODE` variable (or set it to `demo`) and re-run the Pages workflow. The site is the read-only demo again and the commissioner records picks by pull request as before. The backend can stay up idle.
+- **Backend off:** `sam delete` removes the API, functions, user pool, schedule and roles. The table and bucket are `Retain`: they stay (with the data) until you delete them yourself in the console or CLI.
+- **Bad import:** run the import again after fixing the cause (it only adds); to start over, delete the retained table and re-deploy.
+
+## Cost estimate (an estimate, not a bill)
+
+Assumptions: about 30 members, 18 weeks (about 4 months), each member opens the site about 20 times a week, about 8 API calls per visit, plus anonymous readers: roughly 100,000 to 200,000 API requests a season, under 50,000 a month. Rates are public us-east-1 list prices as remembered, **not checked against the live AWS price list**.
+
+| Item | Arithmetic | Per month |
+|------|-----------|-----------|
+| HTTP API | 50,000 requests x $1.00 per million | $0.05 |
+| Lambda (512 MB, ~100 ms) | 50,000 x 0.1 s x 0.5 GB = 2,500 GB-s, inside the 400,000 GB-s free tier; sync every 15 min = 2,880 runs a month, also free tier | $0.00 |
+| DynamoDB on demand | ~50,000 snapshot reads x ~20 read units = 1M units x $0.125 per million; writes under 2,000 | $0.15 |
+| DynamoDB storage and PITR | under 5 MB; storage free to 25 GB; PITR $0.20 per GB-month | under $0.01 |
+| S3 | 60 small images (~3 MB) plus GETs, browsers cache them; a generous 100,000 GETs x $0.0004 per 1,000 | $0.04 |
+| Cognito | 30 users, far inside the free tier of 10,000 monthly active users | $0.00 |
+| EventBridge Scheduler | 2,880 invocations, inside the 14M free tier | $0.00 |
+| CloudWatch Logs | a few MB at $0.50 per GB, never expire (the template sets no retention) | $0.01 |
+| **Total** | | **under about $0.50 a month, so under about $2 for the season** |
+
+Data transfer stays inside the 100 GB monthly free allowance. The table and bucket keep costing cents after the season until deleted.
+
+## Known limits and things to know
+
+- The unofficial ESPN feed may change; manual entry (Commissioner, Results) keeps the league running. Games ESPN stops returning are left untouched.
+- The sync function follows the league's current week and the one before; the import covers earlier weeks.
+- Lambda log groups have no retention in the template (a small, growing cost). Setting one is a change to `infra/`, which needs human review.
+- Members eliminated this season can sign in and read, but the server refuses their picks.
+- No shared password exists anywhere: each member has their own Cognito user. The site sends the member's **ID token** to the API, because a Cognito access token has no email claim and the first sign-in is linked by email.
+
+## What was and was not verified (ZT-7)
+
+Verified locally, with output kept in the pull request:
+
+- `sam validate --lint` (SAM CLI 1.175.0, installed with brew) passes on `infra/template.yaml`, and `sam build` succeeds on the bundled handlers.
+- The whole member journey passes against the real API code with an in-memory table, through the real browser adapters (`backend/src/e2e/memberFlow.test.ts`): own-account sign-in, pick, change before the deadline, hidden from members, visitors and the commissioner, refused after the deadline on the server clock, for a used team, a bye and an eliminated member, commissioner correction with a recorded reason, audit entries.
+- The season import (`backend/src/import/seasonImport.test.ts`): imported standings equal the standings computed from the same season file with the same pinned finals (3 alive, 27 eliminated), a second run overwrites nothing, no email exists in the source, headshot keys are rewritten to bucket keys, stale game ids are repointed.
+- A dry run of the import with live ESPN results (`--dry-run --results espn`): 0 unknown games, and the 3 members alive are the 3 on the published leaderboard.
+- The browser bundle builds in connected mode with sample variables.
+- Sign-out: Cognito's discovery document lacks an end-session endpoint, which would have made Sign out throw; fixed and tested against the real `oidc-client-ts`.
+
+**Not verified (needs the account or a human):** `sam deploy` itself and the resources it creates; Cognito Hosted UI sign-in, the invitation email, and the first-sign-in password change; that API Gateway's JWT authorizer accepts the ID token (it validates `aud` against the app client, as AWS documents) and passes the `email` and `email_verified` claims; `DynamoStore` against real DynamoDB (all tests use the in-memory store; DynamoDB Local was not pulled); presigned headshot upload to a real bucket and the import's headshot upload; CORS preflight from the Pages origin; `verify-connected.sh` against a live API (its anonymous paths were wrong, now `/public/...`, still unrun); the scheduled sync on AWS; real cost. Step 5 above is the rehearsal that closes most of these before the published site changes.

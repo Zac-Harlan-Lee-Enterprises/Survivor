@@ -10,6 +10,13 @@
       "@domain/*": ["../src/domain/*"]
     }
   },
-  "include": ["src/**/*.ts", "../src/domain/**/*.ts"],
+  "include": [
+    "src/**/*.ts",
+    "../src/domain/**/*.ts",
+    "../src/data/interfaces.ts",
+    "../src/data/api/http.ts",
+    "../src/data/api/repositories.ts",
+    "../tests/unit/seasonFacts.ts"
+  ],
   "exclude": ["../src/domain/**/*.test.ts"]
 }

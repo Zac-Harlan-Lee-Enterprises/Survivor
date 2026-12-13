@@ -3,8 +3,12 @@
 #
 #   VITE_API_BASE_URL=https://xxxx.execute-api.us-east-1.amazonaws.com bash scripts/verify-connected.sh
 #   ... [--image]  additionally exercises the headshot upload flow; needs
-#                  SURVIVOR_TOKEN (a commissioner's Cognito access token) and
+#                  SURVIVOR_TOKEN (a commissioner's Cognito ID token) and
 #                  SURVIVOR_PLAYER_ID.
+#
+# Anonymous reads go through the /public prefix: API Gateway requires a Cognito
+# JWT on every other path, so a bare "$api/leagues" answers 401 by design.
+# SURVIVOR_TOKEN is the signed-in user's ID token (the same token the site sends).
 #
 # Reads .env.local when present. Never prints tokens.
 set -uo pipefail
@@ -18,13 +22,13 @@ api="${api%/}"
 ok()   { printf "\033[1;32m[ ok ]\033[0m %s\n" "$*"; }
 fail() { printf "\033[1;31m[fail]\033[0m %s\n" "$*" >&2; exit 1; }
 
-teams=$(curl -fsS "$api/nfl/teams") || fail "GET $api/nfl/teams unreachable"
+teams=$(curl -fsS "$api/public/nfl/teams") || fail "GET $api/public/nfl/teams unreachable"
 [[ "$(printf '%s' "$teams" | jq 'length')" == "32" ]] && ok "API serves 32 teams" || fail "unexpected /nfl/teams payload"
-leagues=$(curl -fsS "$api/leagues") || fail "GET /leagues failed"
+leagues=$(curl -fsS "$api/public/leagues") || fail "GET /leagues failed"
 league_id=$(printf '%s' "$leagues" | jq -r '.[0].id // empty')
 [[ -n "$league_id" ]] && ok "league '$league_id' exists" || fail "no league seeded — see infra/README.md (seed step)"
 season_id=$(printf '%s' "$leagues" | jq -r '.[0].currentSeasonId')
-curl -fsS "$api/seasons/$season_id/snapshot" | jq -e '.season.id' >/dev/null && ok "season snapshot loads (redacted, anonymous)" || fail "snapshot failed"
+curl -fsS "$api/public/seasons/$season_id/snapshot" | jq -e '.season.id' >/dev/null && ok "season snapshot loads (redacted, anonymous)" || fail "snapshot failed"
 
 if [[ "${1:-}" == "--image" ]]; then
   : "${SURVIVOR_TOKEN:?set SURVIVOR_TOKEN to a commissioner access token}"

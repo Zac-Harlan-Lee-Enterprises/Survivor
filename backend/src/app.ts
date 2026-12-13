@@ -164,14 +164,17 @@ function buildContext(deps: AppDeps, event: EventLike, params: Record<string, st
 
 /**
  * Maps the Cognito identity (sub/email from the JWT authorizer) to a player.
- * First sign-in links by the email the commissioner entered for the player;
- * afterwards the sub→player link row is authoritative.
+ * First sign-in links by the VERIFIED email the commissioner entered for the
+ * player (the API is sent the user's ID token, because Cognito access tokens
+ * carry no email claim); afterwards the sub→player link row is authoritative.
  */
 async function resolveActor(deps: AppDeps, event: EventLike): Promise<Actor | null> {
   const identity = identityOf(event)
   if (!identity) return null
   let playerId = await deps.repo.getUserLink(identity.sub)
-  if (!playerId && identity.email) {
+  // Link by email only when Cognito says the address is verified: the commissioner
+  // creates each user with email_verified=true, and nobody can self-register.
+  if (!playerId && identity.email && identity.emailVerified) {
     const league = await deps.repo.getLeague(deps.env.defaultLeagueId)
     if (league) {
       const members = await deps.repo.listMemberships(league.id, league.currentSeasonId)

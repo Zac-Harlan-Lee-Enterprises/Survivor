@@ -179,6 +179,7 @@ All frontend variables are **public** (compiled into the bundle). Values in `.en
 | Spreadsheet import report | `npm run import:report -- data/import/sample-league.csv --out report.md` |
 | Bundle Lambda handlers | `npm run api:build` |
 | Dead code | `npm run knip` |
+| Load the season into a deployed league (human; `--dry-run` first; see docs/connected-mode-deploy-plan.md) | `npm run api:import -- --dry-run --emails <file outside repo> --results espn` |
 | Seed a deployed league (human, after `sam deploy`) | `TABLE_NAME=… npm run api:seed -- infra/seed.example.json` |
 
 ---
@@ -226,6 +227,7 @@ See [SECURITY.md](SECURITY.md).
 - [docs/survivor-rules.md](docs/survivor-rules.md) — every edge case and how it resolves. It is also **rendered in the app at `/rules`**, so it is a player-facing document, not just a spec: the `<!-- begin-player-rules -->` / `<!-- end-player-rules -->` markers bound what league members see. Keep engine notes outside them.
 - [docs/github-pages.md](docs/github-pages.md) — base path, HashRouter, 404 shim, workflow.
 - [docs/aws-connected-mode.md](docs/aws-connected-mode.md) — SAM deploy, Cognito, seeding, verification.
+- [docs/connected-mode-deploy-plan.md](docs/connected-mode-deploy-plan.md) — the ordered deploy plan, cost, rollback, what was verified (ZT-7).
 - [docs/nfl-provider.md](docs/nfl-provider.md) — providers, sync, manual fallback.
 - [docs/images.md](docs/images.md) — headshot pipeline and validation.
 - [docs/music.md](docs/music.md) — the champion's fanfare: source, licence, cut, and the sound switch.
