@@ -89,9 +89,9 @@ describe('demo fixture', () => {
     ['cindy-mendoza', 'SEA', '2026-11-11T18:05:29.000Z', '2026-w10-SEA-at-LV'],
     ['dominic-green', 'JAX', '2026-11-11T20:25:19.000Z', '2026-w10-JAX-at-TEN'],
     ['melanie-moeller', 'BUF', '2026-11-11T21:12:45.000Z', '2026-w10-BUF-at-NYJ'],
-    // Relayed by the commissioner in session; receipt time is that relay, not a Teams timestamp.
+    // Collected by the commissioner.
     ['tracy-nelson', 'JAX', '2026-11-11T22:12:00.000Z', '2026-w10-JAX-at-TEN'],
-    // Also relayed by the commissioner in session.
+    // Collected by the commissioner.
     ['allison-petty', 'JAX', '2026-11-12T02:36:58.000Z', '2026-w10-JAX-at-TEN'],
   ])(
     'records %s’s week 10 pick with its team and receipt time',
@@ -113,9 +113,9 @@ describe('demo fixture', () => {
     ['cindy-mendoza', 'BUF', '2026-11-18T18:24:12.000Z', '2026-w11-MIA-at-BUF'],
     ['dominic-green', 'BUF', '2026-11-19T15:49:29.000Z', '2026-w11-MIA-at-BUF'],
     ['melanie-moeller', 'KC', '2026-11-19T16:51:11.000Z', '2026-w11-ARI-at-KC'],
-    // Sent as a picture; the commissioner read it as the Bills. Time is the picture's Teams timestamp.
+    // Collected by the commissioner.
     ['tracy-nelson', 'BUF', '2026-11-17T15:25:58.000Z', '2026-w11-MIA-at-BUF'],
-    // Relayed by the commissioner in session at 6:00 PM CT, ten minutes before the lock.
+    // Collected by the commissioner, before the lock.
     ['allison-petty', 'HOU', '2026-11-20T00:00:37.000Z', '2026-w11-IND-at-HOU'],
   ])('records %s’s week 11 pick from Teams (%s)', (playerId, teamId, submittedAt, gameId) => {
     const picks = snapshot.picks.filter((pick) => pick.playerId === playerId && pick.week === 11)
@@ -128,7 +128,7 @@ describe('demo fixture', () => {
     ['melanie-moeller', 'DAL', '2026-11-24T18:48:17.000Z', '2026-w12-PHI-at-DAL'],
     ['cindy-mendoza', 'NYG', '2026-11-25T19:15:42.000Z', '2026-w12-NYG-at-IND'],
     ['allison-petty', 'DAL', '2026-11-25T20:26:32.000Z', '2026-w12-PHI-at-DAL'],
-    // Sent as a GIF of Washington fans; the commissioner confirmed the Commanders. Time is the GIF's Teams timestamp.
+    // Collected by the commissioner.
     ['tracy-nelson', 'WAS', '2026-11-25T21:47:09.000Z', '2026-w12-WAS-at-ARI'],
   ])('records %s’s week 12 pick from Teams (%s)', (playerId, teamId, submittedAt, gameId) => {
     const picks = snapshot.picks.filter((pick) => pick.playerId === playerId && pick.week === 12)
@@ -137,7 +137,7 @@ describe('demo fixture', () => {
   })
 
   it.each([
-    // Sent as a GIF of a Buccaneers player (#7, Tampa Bay jersey and flag). Time is the GIF's Teams timestamp.
+    // Collected by the commissioner.
     ['tracy-nelson', 'TB', '2026-12-01T14:38:24.000Z', '2026-w13-LAC-at-TB'],
     ['cindy-mendoza', 'DEN', '2026-12-01T19:28:52.000Z', '2026-w13-MIA-at-DEN'],
     ['dominic-green', 'DEN', '2026-12-03T14:09:40.000Z', '2026-w13-MIA-at-DEN'],
