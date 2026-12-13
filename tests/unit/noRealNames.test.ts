@@ -56,17 +56,19 @@ const SKIP = new Set([
   'scripts/generate-demo-fixtures.ts',
 ])
 const tracked = execFileSync('git', ['ls-files'], { encoding: 'utf8' }).split('\n').filter(Boolean)
-const TEXT = /\.(ts|tsx|mjs|py|sh|md|txt|json)$/
+const TEXT = /\.(ts|tsx|mjs|cjs|js|py|sh|md|txt|json|yml|yaml|html)$/
 const scanned = tracked.filter(
   (f) =>
     TEXT.test(f) &&
     !SKIP.has(f) &&
     f !== 'tests/unit/noRealNames.test.ts' &&
     (/\.(test|spec)\.tsx?$/.test(f) ||
-      /^(tests|docs|scripts|backend\/src)\//.test(f) ||
+      /^(tests|docs|scripts|backend\/src|\.github)\//.test(f) ||
       [
         'README.md',
         'SECURITY.md',
+        'AGENTS.md',
+        'CLAUDE.md',
         'feature_list.json',
         'claude-progress.txt',
         'src/lib/epitaphs.ts',
@@ -92,12 +94,23 @@ const COLLISION_SLUGS = FIRST_NAME_COLLISIONS.map(
 )
 const NAMING = [...TERMS, ...COLLISION_SLUGS]
 
+/**
+ * Full names with every separator removed, matched against each line with its
+ * separators removed too, so `first_last`, `FirstLast` and `first.last` are
+ * caught as well as the spaced form (this also covers a name glued together).
+ */
+const squash = (s: string) => s.replace(/[^a-z]/gi, '').toLowerCase()
+const SQUASHED_NAMES = NAMES.map(squash).filter((n) => n.length >= 8)
+const squashedNames = (line: string) => SQUASHED_NAMES.some((n) => squash(line).includes(n))
+
 /** 1-based line numbers where a member is named. */
 const linesNaming = (f: string) =>
   readFileSync(f, 'utf8')
     .replace(ORGANISATION, (m) => ' '.repeat(m.length))
     .split('\n')
-    .flatMap((line, i) => (NAMING.some((re) => re.test(line)) ? [i + 1] : []))
+    .flatMap((line, i) =>
+      NAMING.some((re) => re.test(line)) || squashedNames(line) ? [i + 1] : [],
+    )
 
 describe('no real member is named outside the seeded data', () => {
   it('knows the roster it is guarding and the files it scans', () => {
@@ -120,6 +133,17 @@ describe('no real member is named outside the seeded data', () => {
     expect(hit(`${NAMES[0]!.toLowerCase()}`)).toBe(true)
     expect(hit(`pick-${IDS[0]}-3`)).toBe(true)
     expect(hit('the Sunday game')).toBe(false)
+    const [a, b] = NAMES[0]!.split(' ')
+    for (const glued of [
+      `${a}${b}`,
+      `${a}_${b}`,
+      `${a}.${b}`,
+      `${a!.toLowerCase()}${b!.toLowerCase()}`,
+    ])
+      expect(squashedNames(glued), glued).toBe(true)
+    expect(squashedNames('an ordinary line of code')).toBe(false)
+    for (const f of ['AGENTS.md', 'CLAUDE.md', '.github/workflows/ci.yml'])
+      expect(scanned, f).toContain(f)
     for (const n of FIRST_NAME_COLLISIONS) {
       expect(hit(`week7-${n.toLowerCase()}-texans`), n).toBe(true)
       expect(hit(`pick-${n.toLowerCase()}-3`), n).toBe(true)
