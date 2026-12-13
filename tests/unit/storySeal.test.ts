@@ -88,7 +88,8 @@ function pairsOpenWeekWithTeam(text: string): Array<{ week: number; at: number }
 const lineOf = (text: string, at: number) => text.slice(0, at).split('\n').length
 
 describe('no source text pairs an open week with a team', () => {
-  const SKIP = /(sealed|storySeal|generator|sealScan)\.test\.ts$/
+  // whatIf.test.ts builds synthetic scenarios (made-up players and weeks 17/18), never the real fixture.
+  const SKIP = /(sealed|storySeal|generator|sealScan|whatIf)\.test\.ts$/
   const files = (dir: string): string[] =>
     readdirSync(dir).flatMap((n) => {
       const f = join(dir, n)
