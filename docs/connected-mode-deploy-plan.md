@@ -73,6 +73,8 @@ First take an **on-demand DynamoDB backup** of the table (`aws dynamodb create-b
 
 Before the real run, note what a re-run does: it adds what is missing and does not overwrite league, season, profile, pick, result or email rows already stored, a pick the commissioner deleted stays deleted (deleting leaves a tombstone the import honours), weeks are not rewritten, results already stored are not touched (a game another writer changes mid-run is skipped, not fatal), a headshot is imported once ever (one a member removed stays removed), and an address already stored is kept (a different one in the file is reported as `emailsKept`, not applied). Duplicate or malformed addresses, or a playerId not in the roster, make it stop before writing anything.
 
+**Sealed picks (ZT-9).** Once picks are sealed, a pick before its deadline exists in the season file only as a `hiddenPicks` stub with no team. The import copies `picks` and cannot invent those, so a run while any week holds a stub would leave connected mode with no pick, scored as missing after the deadline. The import therefore **refuses** a source that still has `hiddenPicks` stubs, with a clear message (a refusal is safer than a warning someone scrolls past). Run the import only after the stubs are promoted into the season file (after the deadline), or run it before and re-run it after; a re-run adds the promoted picks and leaves everything else alone.
+
 
 Make the emails file (outside the repo):
 

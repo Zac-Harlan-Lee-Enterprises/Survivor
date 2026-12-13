@@ -372,6 +372,10 @@ describe('season import', () => {
       /ids may only/,
     )
     await expect(
+      importSeason(repo, { ...fixture, hiddenPicks: [{ playerId: 'ann', week: 1 }] }, base),
+    ).rejects.toThrow(/sealed picks/)
+    expect(await repo.getSeason('league', '2026')).toBeNull()
+    await expect(
       importSeason(repo, { ...fixture, gameOverrides: [{ gameId: 'x' } as never] }, base),
     ).rejects.toThrow(/does not carry/)
   })

@@ -82,6 +82,13 @@ export async function importSeason(
     throw new Error(
       'The source has game overrides or a season decision; this import does not carry them.',
     )
+  // A sealed pick (ZT-9) is a stub in hiddenPicks: the file has no pick for it, so
+  // importing would leave connected mode with no pick, scored missing after the
+  // deadline. Refuse rather than warn; promote the sealed picks first.
+  if ((source.hiddenPicks ?? []).length > 0)
+    throw new Error(
+      'The source still has sealed picks (hiddenPicks stubs) with no pick text; promote them into the season file first, then import.',
+    )
   const emails = checkEmails(
     options.emails ?? {},
     source.memberships.map((m) => m.playerId),
