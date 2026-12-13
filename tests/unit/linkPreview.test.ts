@@ -108,8 +108,8 @@ describe('the built pages (vite build under /Survivor/)', () => {
   })
 
   it('index.html and 404.html both ask crawlers not to index or follow', () => {
-    expect(meta(index, 'robots')).toBe('noindex, nofollow')
-    expect(meta(notFound, 'robots')).toBe('noindex, nofollow')
+    expect(meta(index, 'robots')).toBe('noindex, nofollow, noimageindex')
+    expect(meta(notFound, 'robots')).toBe('noindex, nofollow, noimageindex')
   })
 
   it('serves the preview image at the advertised path, 1200x630', async () => {

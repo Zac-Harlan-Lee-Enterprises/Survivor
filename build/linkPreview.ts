@@ -64,7 +64,7 @@ export function linkPreviewTags(origin: string, base: string): MetaTag[] {
   const tags: MetaTag[] = [
     // Project Pages sites cannot serve a robots.txt at the host root, so this
     // tag is the mechanism that asks crawlers not to index or follow.
-    { attr: 'name', key: 'robots', content: 'noindex, nofollow' },
+    { attr: 'name', key: 'robots', content: 'noindex, nofollow, noimageindex' },
     { attr: 'property', key: 'og:type', content: 'website' },
     { attr: 'property', key: 'og:title', content: p.title },
     { attr: 'property', key: 'og:description', content: p.description },
