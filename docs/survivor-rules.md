@@ -82,3 +82,15 @@ A recorded `SeasonDecision` overrides every policy.
 ## Determinism
 
 `evaluateSeason` has no clock or randomness of its own: `now` is an argument. The same snapshot + `now` always produces the same evaluation (tested).
+
+## What-if from provisional scores (engine notes)
+
+`projectWeek` (`src/domain/rules/whatIf.ts`) answers "what would the current scores mean". It evaluates a copy of the snapshot in which open games have been given a result, so every rule above applies unchanged.
+
+- Provisional results: a game under way ends as it stands (the leader wins; level is a tie). A game that has not started has no score and is only ever a scenario.
+- Scenarios are home or away wins only (a tie appears per player, not as a league ending), and are listed for at most 4 open games.
+- League outcome "if the scores hold" exists only when every open game is under way with a score, no pick is sealed and no game is postponed.
+- A cancelled game means what `cancelledGamePolicy` says: `void` (no life) or `missing` (a life). The projection reads the engine's outcome and does not assume either.
+- A missing pick costs a life only when `missingPickCountsAsMiss` is set; the projection reads whether the engine charged it.
+- A sealed pick is never read, and a postponed game has no scenario.
+- A scenario's score is kept only if it agrees with the result given, so a point margin is never invented. The final-week tiebreak step is the engine's own (`SeasonEvaluation.tiebreak`: lives, then season margin, then final-week margin, then a dead heat for the commissioner, or a recorded commissioner decision); `margin-pending` is shown when a margin would be needed but a game has no score yet.

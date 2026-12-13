@@ -226,6 +226,28 @@ function Row({
             )}
           </dd>
         </div>
+        {s.status !== 'eliminated' && (
+          <div className="col-span-2 sm:col-span-4" data-testid="teams-left">
+            <dt className="eyebrow">Teams left</dt>
+            <dd>
+              <details className="group">
+                <summary className="inline-flex min-h-11 cursor-pointer items-center gap-2 font-display text-xl">
+                  {s.teamsRemaining.length}
+                  <span className="text-sm text-sky-400 group-open:hidden">Show</span>
+                  <span className="hidden text-sm text-sky-400 group-open:inline">Hide</span>
+                  <span className="sr-only">teams left</span>
+                </summary>
+                <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                  {s.teamsRemaining.map((t) => (
+                    <li key={t} className="flex items-center gap-1 text-xs text-ink-200">
+                      <TeamMonogram teamId={t} size="xs" /> {getTeam(t)?.abbreviation}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </dd>
+          </div>
+        )}
       </dl>
     </div>
   )

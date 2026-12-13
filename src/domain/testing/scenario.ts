@@ -102,6 +102,9 @@ export class ScenarioBuilder {
       else if (winner === null) [homeScore, awayScore] = [20, 20]
       else if (winner === home) [homeScore, awayScore] = [27, 17]
       else [homeScore, awayScore] = [17, 27]
+    } else if (spec.score) {
+      // A game under way: a score without a winner.
+      ;[homeScore, awayScore] = spec.score
     }
     this.games.push({
       id,
