@@ -47,7 +47,7 @@ describe('demo seed fingerprint', () => {
     // leave stale data on screen after a reseed.
     const sameSeasonNewRoster = {
       ...structuredClone(fixtureA),
-      profiles: [{ playerId: 'maya', displayName: 'Maya Israel', imageId: null }],
+      profiles: [{ playerId: 'maya', displayName: 'Maya Example', imageId: null }],
     }
     expect(sameSeasonNewRoster.season.id).toBe(fixtureA.season.id)
     expect(fixtureFingerprint(sameSeasonNewRoster)).not.toBe(fixtureFingerprint(fixtureA))

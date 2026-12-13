@@ -437,7 +437,7 @@
   {
     "id": "league-seeded-real-roster",
     "category": "functional",
-    "description": "The league is seeded with the real roster (30 players, Zac Harlan as commissioner) and their real picks: week 1 imported from the commissioner's spreadsheet, week 2 transcribed from the Teams and Outlook replies (27 of 30 answered; Jared Marks, Tina Bush and Craig Mowers are recorded as misses). No results are seeded, because none were supplied: every pick is pending and everyone holds three lives. The schedule is the real cached ESPN one. Source picks live in data/import/league.csv (gitignored: real names).",
+    "description": "The league is seeded with the real roster (30 players, the owner as commissioner) and their real picks: week 1 imported from the commissioner's spreadsheet, week 2 transcribed from the Teams and Outlook replies (27 of 30 answered; Jo Example, Tia Example and Cal Example are recorded as misses). No results are seeded, because none were supplied: every pick is pending and everyone holds three lives. The schedule is the real cached ESPN one. Source picks live in data/import/league.csv (gitignored: real names).",
     "verification": "jq -e '(.memberships | length) >= 9 and ([.memberships[] | select(.role==\"commissioner\")] | length) == 1 and ([.games[] | select(.status==\"final\")] | length) == 0 and (.picks | length) >= 9' src/data/demo/fixtures/demo-season.json",
     "priority": 2,
     "hermetic": true,
@@ -557,7 +557,7 @@
   {
     "id": "week7-dominic-vikings",
     "category": "data",
-    "description": "Dominic Green’s commissioner-supplied week 7 pick is Minnesota, facing Indianapolis at home, recorded October 22, 2026.",
+    "description": "Drew Example’s commissioner-supplied week 7 pick is Minnesota, facing Indianapolis at home, recorded October 22, 2026.",
     "verification": "npx vitest run src/data/demo/fixtures.test.ts",
     "priority": 1,
     "hermetic": true,
@@ -566,7 +566,7 @@
   {
     "id": "week7-cindy-houston",
     "category": "data",
-    "description": "Cindy Mendoza’s commissioner-supplied week 7 pick is Houston, recorded October 22, 2026.",
+    "description": "Cora Example’s commissioner-supplied week 7 pick is Houston, recorded October 22, 2026.",
     "verification": "npx vitest run src/data/demo/fixtures.test.ts",
     "priority": 1,
     "hermetic": true,
@@ -575,7 +575,7 @@
   {
     "id": "week7-tracy-broncos",
     "category": "data",
-    "description": "Tracy Nelson’s commissioner-supplied week 7 pick is Denver, recorded October 22, 2026.",
+    "description": "Tess Example’s commissioner-supplied week 7 pick is Denver, recorded October 22, 2026.",
     "verification": "npx vitest run src/data/demo/fixtures.test.ts",
     "priority": 1,
     "hermetic": true,
@@ -584,7 +584,7 @@
   {
     "id": "week7-melanie-texans",
     "category": "data",
-    "description": "Melanie Moeller’s commissioner-supplied week 7 pick is Houston, recorded October 22, 2026.",
+    "description": "Mina Example’s commissioner-supplied week 7 pick is Houston, recorded October 22, 2026.",
     "verification": "npx vitest run src/data/demo/fixtures.test.ts",
     "priority": 1,
     "hermetic": true,
@@ -593,7 +593,7 @@
   {
     "id": "week7-dave-jets",
     "category": "data",
-    "description": "Dave Johnson’s commissioner-supplied week 7 pick is the New York Jets, recorded October 22, 2026.",
+    "description": "Dale Example’s commissioner-supplied week 7 pick is the New York Jets, recorded October 22, 2026.",
     "verification": "npx vitest run src/data/demo/fixtures.test.ts",
     "priority": 1,
     "hermetic": true,
@@ -602,7 +602,7 @@
   {
     "id": "week7-shahid-texans",
     "category": "data",
-    "description": "Shahid Ali’s commissioner-supplied week 7 pick is Houston, recorded October 22, 2026.",
+    "description": "Sam Example’s commissioner-supplied week 7 pick is Houston, recorded October 22, 2026.",
     "verification": "npx vitest run src/data/demo/fixtures.test.ts",
     "priority": 1,
     "hermetic": true,
@@ -611,7 +611,7 @@
   {
     "id": "week7-mike-texans",
     "category": "data",
-    "description": "Mike Lancaster’s commissioner-supplied week 7 pick is Houston, recorded October 22, 2026.",
+    "description": "Max Example’s commissioner-supplied week 7 pick is Houston, recorded October 22, 2026.",
     "verification": "npx vitest run src/data/demo/fixtures.test.ts",
     "priority": 1,
     "hermetic": true,
@@ -620,7 +620,7 @@
   {
     "id": "week7-allison-jets",
     "category": "data",
-    "description": "Allison Petty’s commissioner-supplied week 7 pick is the New York Jets, recorded October 22, 2026.",
+    "description": "Ada Example’s commissioner-supplied week 7 pick is the New York Jets, recorded October 22, 2026.",
     "verification": "npx vitest run src/data/demo/fixtures.test.ts",
     "priority": 1,
     "hermetic": true,
@@ -629,7 +629,7 @@
   {
     "id": "commish-message-beyond",
     "category": "content",
-    "description": "The commissioner's note (Word from the late commissioner) carries the week 14 picks note in the voice of the message from beyond, short and joke-first, once all three picks are public: Miami (1\u201311) and Tennessee (2\u201310) have three wins between them, up from two; Cindy and Tracy on Chicago at Miami (Cindy has picked Miami's opponent in eight of its thirteen games), the league 60 picks against Miami before this week and wrong twice, both in week 7; Dominic alone on Detroit at home to Tennessee, Detroit having lost only to Buffalo, Carolina and Chicago; what Sunday costs (Chicago loses: Cindy down to one life and Tracy out; Detroit loses: Dominic out; both lose: Cindy champion, having lost); plus a set-apart callout with the Sunday kickoffs and the week 15 lock. No week 14 result is stated and nothing about how or when a pick was sent. Every factual claim is asserted against the pinned finals, the schedule, the picks and the engine. Shown for weeks 1\u201314.",
+    "description": "The commissioner's note (Word from the late commissioner) carries the week 14 picks note in the voice of the message from beyond, short and joke-first, once all three picks are public: Miami (1\u201311) and Tennessee (2\u201310) have three wins between them, up from two; Cora and Tess on Chicago at Miami (Cora has picked Miami's opponent in eight of its thirteen games), the league 60 picks against Miami before this week and wrong twice, both in week 7; Drew alone on Detroit at home to Tennessee, Detroit having lost only to Buffalo, Carolina and Chicago; what Sunday costs (Chicago loses: Cora down to one life and Tess out; Detroit loses: Drew out; both lose: Cora champion, having lost); plus a set-apart callout with the Sunday kickoffs and the week 15 lock. No week 14 result is stated and nothing about how or when a pick was sent. Every factual claim is asserted against the pinned finals, the schedule, the picks and the engine. Shown for weeks 1\u201314.",
     "verification": "npx vitest run src/components/LeagueMessage.test.tsx tests/unit/leagueMessageFacts.test.ts src/domain/rules/engine.test.ts",
     "priority": 1,
     "hermetic": true,

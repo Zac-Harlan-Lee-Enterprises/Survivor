@@ -309,7 +309,12 @@ describe('a row of graves', () => {
 
   it('carves the variant into the stone it renders', () => {
     wrap(
-      <Headstone name="Nate Adams" playerId="nate-adams" standing={standings().ann} size="hero" />,
+      <Headstone
+        name="Nell Example"
+        playerId="nate-adams"
+        standing={standings().ann}
+        size="hero"
+      />,
     )
     const v = graveVariant('nate-adams')
     const lean = document.querySelector('.headstone-lean') as HTMLElement
@@ -319,7 +324,9 @@ describe('a row of graves', () => {
   it('perches the crow on the shoulder the variant picks', () => {
     vi.useFakeTimers()
     try {
-      wrap(<Headstone name="Nate Adams" playerId="nate-adams" standing={standings().ann} funeral />)
+      wrap(
+        <Headstone name="Nell Example" playerId="nate-adams" standing={standings().ann} funeral />,
+      )
       act(() => vi.advanceTimersByTime(FUNERAL_MS))
       const crow = document.querySelector('.funeral-crow')!
       expect(crow.classList.contains('is-left')).toBe(

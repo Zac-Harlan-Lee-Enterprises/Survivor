@@ -157,7 +157,7 @@ describe('demo live-score sync — established league (ships with the real sched
     const scored = harness(live)
     await scored.provider.syncResults!(SEASON, WEEK)
     const ev = evaluateSeason(scored.store.snapshot(), { now: OBSERVED })
-    // Dave Johnson and James Parker both rode the Lions.
+    // Dale Example and Jem Example both rode the Lions.
     expect(findStanding(ev, 'dave-johnson')?.livesRemaining).toBe(2)
     expect(findStanding(ev, 'james-parker')?.livesRemaining).toBe(2)
     expect(findStanding(ev, 'sheila-acker')?.livesRemaining).toBe(3)

@@ -502,72 +502,72 @@ describe('play it out: one winner, nobody goes out together', () => {
   })
 
   it('reprieves nobody while somebody survives the week: a spare life means the rest really go out', () => {
-    // This league in week 13: Cindy with two lives, Dominic and Tracy on their last.
+    // A week-13 shape: Cora with two lives, Drew and Tess on their last.
     const snap = scenario()
       .withSettings(PLAY)
       .weeks(1, 2)
-      .player('cindy', { livesOverride: 2 })
-      .player('dominic', { livesOverride: 1 })
-      .player('tracy', { livesOverride: 1 })
+      .player('cora', { livesOverride: 2 })
+      .player('drew', { livesOverride: 1 })
+      .player('tess', { livesOverride: 1 })
       .game(1, 'MIA', 'DEN', { final: 'MIA' })
       .game(1, 'LAC', 'TB', { final: 'LAC' })
-      .pick('cindy', 1, 'DEN')
-      .pick('dominic', 1, 'DEN')
-      .pick('tracy', 1, 'TB')
+      .pick('cora', 1, 'DEN')
+      .pick('drew', 1, 'DEN')
+      .pick('tess', 1, 'TB')
       .build()
     const ev = evaluateSeason(snap, { now: AFTER_WEEK_3 })
-    expect(findStanding(ev, 'dominic')).toMatchObject({ status: 'eliminated', eliminatedWeek: 1 })
-    expect(findStanding(ev, 'tracy')).toMatchObject({ status: 'eliminated', eliminatedWeek: 1 })
-    expect(findStanding(ev, 'tracy')!.history[0]!.reprieved).toBeUndefined()
-    expect(ev.championIds).toEqual(['cindy'])
-    expect(findStanding(ev, 'cindy')?.livesRemaining).toBe(1)
+    expect(findStanding(ev, 'drew')).toMatchObject({ status: 'eliminated', eliminatedWeek: 1 })
+    expect(findStanding(ev, 'tess')).toMatchObject({ status: 'eliminated', eliminatedWeek: 1 })
+    expect(findStanding(ev, 'tess')!.history[0]!.reprieved).toBeUndefined()
+    expect(ev.championIds).toEqual(['cora'])
+    expect(findStanding(ev, 'cora')?.livesRemaining).toBe(1)
   })
 
-  describe('week 14 stakes: Cindy (2 lives) and Tracy (1) on Chicago, Dominic (1) on Detroit', () => {
+  describe('week 14 stakes: Cora (2 lives) and Tess (1) on Chicago, Drew (1) on Detroit', () => {
     const week14 = (chicago: 'CHI' | 'MIA', detroit: 'DET' | 'TEN') =>
       scenario()
         .withSettings(PLAY)
         .weeks(1, 2)
-        .player('cindy', { livesOverride: 2 })
-        .player('dominic', { livesOverride: 1 })
-        .player('tracy', { livesOverride: 1 })
+        .player('cora', { livesOverride: 2 })
+        .player('drew', { livesOverride: 1 })
+        .player('tess', { livesOverride: 1 })
         .game(1, 'CHI', 'MIA', { final: chicago })
         .game(1, 'TEN', 'DET', { final: detroit })
-        .pick('cindy', 1, 'CHI')
-        .pick('tracy', 1, 'CHI')
-        .pick('dominic', 1, 'DET')
+        .pick('cora', 1, 'CHI')
+        .pick('tess', 1, 'CHI')
+        .pick('drew', 1, 'DET')
         .build()
 
-    it('Chicago loses, Detroit wins: Cindy and Tracy lose together and only Tracy is out', () => {
+    it('Chicago loses, Detroit wins: Cora and Tess lose together and only Tess is out', () => {
       const ev = evaluateSeason(week14('MIA', 'DET'), { now: AFTER_WEEK_3 })
-      expect(findStanding(ev, 'tracy')).toMatchObject({ status: 'eliminated', eliminatedWeek: 1 })
-      expect(findStanding(ev, 'cindy')).toMatchObject({ status: 'alive', livesRemaining: 1 })
-      expect(findStanding(ev, 'dominic')).toMatchObject({ status: 'alive', livesRemaining: 1 })
+      expect(findStanding(ev, 'tess')).toMatchObject({ status: 'eliminated', eliminatedWeek: 1 })
+      expect(findStanding(ev, 'cora')).toMatchObject({ status: 'alive', livesRemaining: 1 })
+      expect(findStanding(ev, 'drew')).toMatchObject({ status: 'alive', livesRemaining: 1 })
       expect(ev.championIds).toEqual([])
     })
 
-    it('Detroit loses, Chicago wins: Dominic is out and the other two carry on', () => {
+    it('Detroit loses, Chicago wins: Drew is out and the other two carry on', () => {
       const ev = evaluateSeason(week14('CHI', 'TEN'), { now: AFTER_WEEK_3 })
-      expect(findStanding(ev, 'dominic')).toMatchObject({ status: 'eliminated', eliminatedWeek: 1 })
-      expect(findStanding(ev, 'cindy')).toMatchObject({ status: 'alive', livesRemaining: 2 })
-      expect(findStanding(ev, 'tracy')).toMatchObject({ status: 'alive', livesRemaining: 1 })
+      expect(findStanding(ev, 'drew')).toMatchObject({ status: 'eliminated', eliminatedWeek: 1 })
+      expect(findStanding(ev, 'cora')).toMatchObject({ status: 'alive', livesRemaining: 2 })
+      expect(findStanding(ev, 'tess')).toMatchObject({ status: 'alive', livesRemaining: 1 })
       expect(ev.championIds).toEqual([])
     })
 
-    it('both lose: Tracy and Dominic are out and Cindy is champion, having lost', () => {
+    it('both lose: Tess and Drew are out and Cora is champion, having lost', () => {
       const ev = evaluateSeason(week14('MIA', 'TEN'), { now: AFTER_WEEK_3 })
-      expect(findStanding(ev, 'tracy')).toMatchObject({ status: 'eliminated' })
-      expect(findStanding(ev, 'dominic')).toMatchObject({ status: 'eliminated' })
-      expect(ev.championIds).toEqual(['cindy'])
-      expect(findStanding(ev, 'cindy')?.livesRemaining).toBe(1)
+      expect(findStanding(ev, 'tess')).toMatchObject({ status: 'eliminated' })
+      expect(findStanding(ev, 'drew')).toMatchObject({ status: 'eliminated' })
+      expect(ev.championIds).toEqual(['cora'])
+      expect(findStanding(ev, 'cora')?.livesRemaining).toBe(1)
     })
 
     it('both win: nothing changes', () => {
       const ev = evaluateSeason(week14('CHI', 'DET'), { now: AFTER_WEEK_3 })
       expect(ev.championIds).toEqual([])
-      expect(findStanding(ev, 'cindy')?.livesRemaining).toBe(2)
-      expect(findStanding(ev, 'tracy')?.livesRemaining).toBe(1)
-      expect(findStanding(ev, 'dominic')?.livesRemaining).toBe(1)
+      expect(findStanding(ev, 'cora')?.livesRemaining).toBe(2)
+      expect(findStanding(ev, 'tess')?.livesRemaining).toBe(1)
+      expect(findStanding(ev, 'drew')?.livesRemaining).toBe(1)
     })
   })
 
