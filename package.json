@@ -33,6 +33,7 @@
     "api:import": "esbuild scripts/import-season.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.tmp/import-season.mjs --log-level=warning && node node_modules/.tmp/import-season.mjs",
     "headshots:import": "node scripts/import-headshots.mjs",
     "schedule:fetch": "node scripts/fetch-nfl-schedule.mjs",
+    "og:render": "node scripts/render-og-image.mjs",
     "logos:fetch": "node scripts/fetch-team-logos.mjs",
     "build:e2e:readonly": "vite build --base=/Survivor/ --outDir dist-e2e-readonly"
   },

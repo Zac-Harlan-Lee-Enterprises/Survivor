@@ -661,5 +661,14 @@
     "priority": 2,
     "hermetic": true,
     "passes": true
+  },
+  {
+    "id": "link-preview-noindex",
+    "category": "publishing",
+    "description": "The published index.html (and 404.html) carries Open Graph + Twitter card tags with an absolute 1200x630 image that names no league member, and robots noindex, nofollow, noimageindex (ZT-6).",
+    "verification": "npx vitest run tests/unit/linkPreview.test.ts --reporter=dot",
+    "priority": 3,
+    "hermetic": true,
+    "passes": true
   }
 ]
