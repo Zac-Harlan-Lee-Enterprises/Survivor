@@ -656,7 +656,7 @@
   {
     "id": "connected-season-import-parity",
     "category": "functional",
-    "description": "ZT-7: importing the shipped season (roster, headshot keys, schedule, picks, pinned finals) into the connected-mode table yields the same standings as the published site. A re-run adds only what is missing and never overwrites picks, profiles, results, league or season rows (a pick the commissioner deleted comes back); duplicate or malformed emails are refused.",
+    "description": "ZT-7: importing the shipped season (roster, headshot keys, schedule, picks, pinned finals) into the connected-mode table yields the same standings as the published site. A re-run adds only what is missing and never overwrites picks, profiles, results, weeks, league or season rows, and skips a pick the commissioner deleted; duplicate or malformed emails are refused.",
     "verification": "npx vitest run backend/src/import",
     "priority": 2,
     "hermetic": true,

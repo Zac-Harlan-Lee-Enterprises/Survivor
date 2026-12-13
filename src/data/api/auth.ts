@@ -44,7 +44,9 @@ export function buildOidcSettings(
     response_type: 'code',
     scope: 'openid email profile',
     automaticSilentRenew: true,
+    // The sign-in handshake (state, PKCE code_verifier) is kept out of localStorage too.
     userStore: new oidc.WebStorageStateStore({ store: win.sessionStorage }),
+    stateStore: new oidc.WebStorageStateStore({ store: win.sessionStorage }),
   } as const
 }
 

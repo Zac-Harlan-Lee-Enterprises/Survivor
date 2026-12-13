@@ -208,9 +208,25 @@ export class LeagueRepo {
     await this.store.put({ ...K.pick(pick.seasonId, pick.playerId, pick.week), ...pick })
   }
 
-  async deletePick(seasonId: string, playerId: string, week: number): Promise<void> {
+  /**
+   * Deletes a pick and leaves a tombstone, so the season import does not bring
+   * it back on a re-run. (A later pick for that week simply replaces the pick row;
+   * the tombstone only matters to the import.)
+   */
+  async deletePick(seasonId: string, playerId: string, week: number, at: string): Promise<void> {
     const { PK, SK } = K.pick(seasonId, playerId, week)
     await this.store.delete(PK, SK)
+    await this.store.put({
+      ...K.pickDeleted(seasonId, playerId, week),
+      playerId,
+      week,
+      deletedAt: at,
+    })
+  }
+
+  async isPickDeleted(seasonId: string, playerId: string, week: number): Promise<boolean> {
+    const { PK, SK } = K.pickDeleted(seasonId, playerId, week)
+    return (await this.store.get(PK, SK)) !== null
   }
 
   async getDecision(seasonId: string): Promise<SeasonDecision | null> {

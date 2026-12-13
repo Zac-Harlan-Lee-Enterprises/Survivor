@@ -11,6 +11,9 @@ Goal: league members sign in with their own account and enter their own picks; t
 | ID | Problem in `infra/template.yaml` | Proposed change |
 |----|----------------------------------|-----------------|
 | **M1** | Tokens were kept in `localStorage`, shared by every site on the owner's `github.io` origin | **Done in this PR** (`src/data/api/auth.ts`: `sessionStorage`, tested). Side effect: a member signs in again in each new tab. |
+| L7 | The sign-in handshake (state, PKCE verifier) defaulted to `localStorage` | **Done in this PR** (`stateStore` in `sessionStorage`, tested through a sign-in start) |
+| **M1, remainder** | Tokens in `sessionStorage` still share an origin with every other site the owner publishes on `github.io`: a same-tab navigation or a silent PKCE sign-in from another page on that origin can still reach them | Closes only with a separate origin (a custom domain for this site). Otherwise it needs the owner's explicit acceptance before deploy |
+| Low | The API's JWT authorizer does not check `token_use` (an access token for the same client is also accepted) | Accepted as Low; the API only trusts claims it can use (sub, email) |
 | **M2** | No throttling and no reserved concurrency: anonymous `/public/...` snapshot calls can run up cost | On `HttpApi` set `DefaultRouteSettings` (`ThrottlingBurstLimit: 20`, `ThrottlingRateLimit: 10`); on `ApiFunction` set `ReservedConcurrentExecutions: 10` (check the account's Lambda concurrency quota first: a new account may not allow a reservation) |
 | L3 | `http://localhost:5891` is trusted by the production client (callback, logout) and by API and S3 CORS | A `LocalDevOrigin` parameter, empty by default, used in those four lists only when set |
 | L4 | Lambda log groups never expire | Explicit `AWS::Logs::LogGroup` for both functions, `RetentionInDays: 30` |
@@ -64,7 +67,7 @@ cd infra && sam validate --lint && sam build && sam deploy
 
 ### 3. Load this season
 
-Before the real run, note what a re-run does: it adds what is missing and does not overwrite league, season, profile, pick, result or email rows already stored, so **a pick the commissioner deleted afterwards comes back on a re-run**, and an address already stored is kept (a different one in the file is reported as `emailsKept`, not applied). Duplicate or malformed addresses, or a playerId not in the roster, make it stop before writing anything.
+Before the real run, note what a re-run does: it adds what is missing and does not overwrite league, season, profile, pick, result or email rows already stored, a pick the commissioner deleted stays deleted (deleting leaves a tombstone the import honours), weeks are not rewritten, and an address already stored is kept (a different one in the file is reported as `emailsKept`, not applied). Duplicate or malformed addresses, or a playerId not in the roster, make it stop before writing anything.
 
 
 Make the emails file (outside the repo):
@@ -168,7 +171,7 @@ Verified locally, with output kept in the pull request:
 
 - `sam validate --lint` (SAM CLI 1.175.0, installed with brew) passes on `infra/template.yaml`, and `sam build` succeeds on the bundled handlers.
 - The whole member journey passes against the real API code with an in-memory table, through the real browser adapters (`backend/src/e2e/memberFlow.test.ts`): own-account sign-in, pick, change before the deadline, hidden from members, visitors and the commissioner, refused after the deadline on the server clock, for a used team, a bye and an eliminated member, commissioner correction with a recorded reason, audit entries.
-- The season import (`backend/src/import/seasonImport.test.ts`): imported standings equal the standings computed from the same season file with the same pinned finals (3 alive, 27 eliminated), a second run adds only what is missing (league, season, profiles, picks, results and stored emails are not overwritten; a deleted pick returns), duplicate or malformed emails are refused, no email exists in the source, headshot keys are rewritten to bucket keys, stale game ids are repointed.
+- The season import (`backend/src/import/seasonImport.test.ts`): imported standings equal the standings computed from the same season file with the same pinned finals (3 alive, 27 eliminated), a second run adds only what is missing (league, season, weeks, profiles, picks, results and stored emails are not overwritten; a pick the commissioner deleted stays deleted), duplicate or malformed emails are refused, no email exists in the source, headshot keys are rewritten to bucket keys, stale game ids are repointed.
 - A dry run of the import with live ESPN results (`--dry-run --results espn`): 0 unknown games, and the 3 members alive are the 3 on the published leaderboard.
 - The browser bundle builds in connected mode with sample variables.
 - Sign-out: Cognito's discovery document lacks an end-session endpoint, which would have made Sign out throw. The code now derives the Hosted UI `/logout` endpoint and sends `client_id` and `logout_uri`; the test builds the real sign-out URL with `oidc-client-ts` and asserts it. That Cognito accepts that URL and ends its session is **not** verified.

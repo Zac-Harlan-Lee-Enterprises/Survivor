@@ -19,8 +19,10 @@ import { ConditionFailed } from '../lib/store'
  *     and season (so commissioner changes to settings or status stay), each
  *     member's profile fields, a pick a member entered since, a commissioner
  *     correction, a result that has moved on. Only missing rows are added. One
- *     consequence: a pick the commissioner DELETED after the first run is
- *     missing, so a re-run puts the imported one back.
+ *     consequence: a pick the commissioner deleted leaves a tombstone
+ *     (LeagueRepo.deletePick) that the import honours, so it stays deleted. Weeks
+ *     (bye lists) are written only when absent too: a commissioner's manual
+ *     schedule entry or the provider's later version is newer than the file.
  *   - NO EMAILS IN THE SOURCE. The snapshot carries none; addresses come from a
  *     separate map the commissioner holds outside the repository, and an address
  *     already stored is kept (it may already be linked to a sign-in).
@@ -55,6 +57,8 @@ export interface SeasonImportReport {
   gamesAlreadyThere: number
   picks: number
   picksAlreadyThere: number
+  /** Imported picks skipped because the commissioner deleted them since. */
+  picksDeleted: number
   picksRepointed: number
   resultsApplied: number
   headshotsUploaded: number
@@ -93,6 +97,7 @@ export async function importSeason(
     gamesAlreadyThere: 0,
     picks: 0,
     picksAlreadyThere: 0,
+    picksDeleted: 0,
     picksRepointed: 0,
     resultsApplied: 0,
     headshotsUploaded: 0,
@@ -146,7 +151,8 @@ export async function importSeason(
     if (profile && !profile.imageId) await repo.putProfile({ ...profile, imageId: image.id })
   }
 
-  for (const w of source.weeks) await repo.putWeek(w)
+  const haveWeeks = new Set((await repo.listWeeks(source.season.year)).map((w) => w.week))
+  for (const w of source.weeks) if (!haveWeeks.has(w.week)) await repo.putWeek(w)
   for (const g of source.games) {
     const there = await repo.getGame(g.seasonYear, g.week, g.id)
     if (there) report.gamesAlreadyThere += 1
@@ -162,6 +168,10 @@ export async function importSeason(
     report.picks += 1
     if (existingPicks.some((e) => e.playerId === p.playerId && e.week === p.week)) {
       report.picksAlreadyThere += 1
+      continue
+    }
+    if (await repo.isPickDeleted(seasonId, p.playerId, p.week)) {
+      report.picksDeleted += 1
       continue
     }
     // Point the pick at the game its team really plays that week (the schedule

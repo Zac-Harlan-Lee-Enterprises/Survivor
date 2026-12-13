@@ -211,7 +211,7 @@ export function registerPickRoutes(router: Router): void {
       (await ctx.repo.listPicks(season.id)).find(
         (p) => p.playerId === playerId && p.week === week,
       ) ?? null
-    await ctx.repo.deletePick(season.id, playerId, week)
+    await ctx.repo.deletePick(season.id, playerId, week, ctx.now().toISOString())
     await recordOverride(ctx, {
       leagueId: league.id,
       seasonId: season.id,

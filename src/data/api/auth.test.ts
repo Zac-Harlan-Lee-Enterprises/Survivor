@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import * as oidc from 'oidc-client-ts'
 import { UserManager } from 'oidc-client-ts'
 import { buildOidcSettings, cognitoLogoutParams, withCognitoLogout } from './auth'
@@ -67,6 +67,27 @@ describe('token storage and the real sign-out URL', () => {
     await settings.userStore.set('user', 'tokens')
     expect(session.data.size).toBe(1)
     expect(local.data.size).toBe(0)
+  })
+
+  it('starts a sign-in (state and PKCE verifier) without touching localStorage', async () => {
+    const session = memory()
+    const local = memory()
+    // The library's default store is the global localStorage: make any use of it visible.
+    vi.stubGlobal('localStorage', local)
+    const settings = buildOidcSettings(options, oidc, { sessionStorage: session })
+    const client = new oidc.OidcClient({
+      ...settings,
+      metadata: {
+        issuer: options.authority,
+        authorization_endpoint:
+          'https://survivors.auth.us-east-1.amazoncognito.com/oauth2/authorize',
+        token_endpoint: TOKEN,
+      },
+    })
+    await client.createSigninRequest({ state: { returnTo: '#/pick' } })
+    expect(session.data.size).toBeGreaterThan(0)
+    expect(local.data.size).toBe(0)
+    vi.unstubAllGlobals()
   })
 
   it('builds a Cognito logout URL with client_id and logout_uri alongside id_token_hint', async () => {

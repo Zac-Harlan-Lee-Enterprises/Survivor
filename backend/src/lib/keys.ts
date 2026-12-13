@@ -11,6 +11,7 @@
  *   LEAGUE#<id>           OVERRIDE#<isoTs>#<id>           CommissionerOverride
  *   LEAGUE#<id>           AUDIT#<isoTs>#<id>              AuditEvent
  *   SEASON#<seasonId>     PICK#<playerId>#<ww>            Pick
+ *   SEASON#<seasonId>     PICKDEL#<playerId>#<ww>         tombstone of a deleted pick (not a Pick)
  *   SEASON#<seasonId>     DECISION                        SeasonDecision
  *   PLAYER#<playerId>     PROFILE                         PlayerProfile (+ email)
  *   PLAYER#<playerId>     IMAGE#<imageId>                 PlayerImage
@@ -58,6 +59,10 @@ export const K = {
   pick: (seasonId: string, playerId: string, week: number) => ({
     PK: `SEASON#${seasonId}`,
     SK: `PICK#${playerId}#${ww(week)}`,
+  }),
+  pickDeleted: (seasonId: string, playerId: string, week: number) => ({
+    PK: `SEASON#${seasonId}`,
+    SK: `PICKDEL#${playerId}#${ww(week)}`,
   }),
   picksPrefix: (seasonId: string) => ({ PK: `SEASON#${seasonId}`, prefix: 'PICK#' }),
   decision: (seasonId: string) => ({ PK: `SEASON#${seasonId}`, SK: 'DECISION' }),

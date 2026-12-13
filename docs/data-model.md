@@ -39,6 +39,7 @@ Strikes, lives remaining, eliminated status/week, teams used/remaining, standing
 | `LEAGUE#<id>` | `OVERRIDE#<isoTs>#<id>` | CommissionerOverride |
 | `LEAGUE#<id>` | `AUDIT#<isoTs>#<id>` | AuditEvent |
 | `SEASON#<seasonId>` | `PICK#<playerId>#<ww>` | Pick |
+| `SEASON#<seasonId>` | `PICKDEL#<playerId>#<ww>` | tombstone left when the commissioner deletes a pick; the season import skips it |
 | `SEASON#<seasonId>` | `DECISION` | SeasonDecision |
 | `PLAYER#<playerId>` | `PROFILE` | PlayerProfile (+ email) |
 | `PLAYER#<playerId>` | `IMAGE#<imageId>` | PlayerImage |

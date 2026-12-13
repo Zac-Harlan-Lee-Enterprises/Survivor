@@ -7,6 +7,7 @@ import {
   type GameResultUpdate,
   type SeasonSnapshot,
 } from '@domain/index'
+import { K } from '../lib/keys'
 import { LeagueRepo } from '../lib/repo'
 import { MemoryStore } from '../lib/store'
 import { FINALS } from '../../../tests/unit/seasonFacts'
@@ -52,6 +53,11 @@ async function load(repo: LeagueRepo) {
   const league = (await repo.getLeague('league'))!
   const season = (await repo.getSeason('league', league.currentSeasonId))!
   return repo.loadSnapshot(league, season)
+}
+
+const rawKey = (playerId: string, week: number): [string, string] => {
+  const k = K.pick('2026', playerId, week)
+  return [k.PK, k.SK]
 }
 
 const base = { leagueId: 'league', seasonId: '2026', at: AT, finals: FINALS }
@@ -115,17 +121,41 @@ describe('season import', () => {
     expect((await repo.getSeason('league', '2026'))!.status).toBe('complete')
   })
 
-  it('brings back a pick the commissioner deleted (documented), and a racing pick wins', async () => {
-    const repo = new LeagueRepo(new MemoryStore())
+  it('keeps a pick the commissioner deleted deleted, and brings back one that was never deleted', async () => {
+    const store = new MemoryStore()
+    const repo = new LeagueRepo(store)
     await importSeason(repo, fixture, base)
-    const p = fixture.picks[0]!
-    await repo.deletePick('2026', p.playerId, p.week)
+    const [gone, other] = [fixture.picks[0]!, fixture.picks[1]!]
+    await repo.deletePick('2026', gone.playerId, gone.week, AT)
+    // Lost some other way (not through deletePick): the import restores it.
+    await store.delete(...rawKey(other.playerId, other.week))
+    const again = await importSeason(repo, fixture, base)
+    const have = (await repo.listPicks('2026')).map((x) => `${x.playerId}:${x.week}`)
+    expect(have).not.toContain(`${gone.playerId}:${gone.week}`)
+    expect(have).toContain(`${other.playerId}:${other.week}`)
+    expect(again.picksDeleted).toBe(1)
+    // A commissioner who sets the pick again after deleting it gets that pick, not the import's.
+    await repo.forcePick({
+      ...gone,
+      leagueId: 'league',
+      seasonId: '2026',
+      teamId: 'KC',
+      version: 5,
+    })
     await importSeason(repo, fixture, base)
     expect(
-      (await repo.listPicks('2026')).some((x) => x.playerId === p.playerId && x.week === p.week),
-    ).toBe(true)
-    // A pick written between the import's read and its write is not clobbered.
-    await repo.deletePick('2026', p.playerId, p.week)
+      (await repo.listPicks('2026')).find(
+        (x) => x.playerId === gone.playerId && x.week === gone.week,
+      ),
+    ).toMatchObject({ teamId: 'KC', version: 5 })
+  })
+
+  it("a pick written between the import's read and its write is not clobbered", async () => {
+    const store = new MemoryStore()
+    const repo = new LeagueRepo(store)
+    await importSeason(repo, fixture, base)
+    const p = fixture.picks[0]!
+    await store.delete(...rawKey(p.playerId, p.week))
     const real = repo.listPicks.bind(repo)
     repo.listPicks = async (id) => {
       const before = await real(id)
@@ -134,10 +164,21 @@ describe('season import', () => {
     }
     await importSeason(repo, fixture, base)
     repo.listPicks = real
-    const kept = (await repo.listPicks('2026')).find(
-      (x) => x.playerId === p.playerId && x.week === p.week,
-    )
-    expect(kept).toMatchObject({ teamId: 'KC', version: 9 })
+    expect(
+      (await repo.listPicks('2026')).find((x) => x.playerId === p.playerId && x.week === p.week),
+    ).toMatchObject({ teamId: 'KC', version: 9 })
+  })
+
+  it('does not overwrite a week the commissioner or provider has since changed', async () => {
+    const repo = new LeagueRepo(new MemoryStore())
+    await importSeason(repo, fixture, base)
+    const w = (await repo.listWeeks(2026)).find((x) => x.week === 3)!
+    await repo.putWeek({ ...w, byeTeamIds: ['KC'], source: 'manual' })
+    await importSeason(repo, fixture, base)
+    expect((await repo.listWeeks(2026)).find((x) => x.week === 3)).toMatchObject({
+      byeTeamIds: ['KC'],
+      source: 'manual',
+    })
   })
 
   it('reproduces the published standings exactly', async () => {
