@@ -229,16 +229,23 @@ const TIEBREAK_TEXT = {
 function describeScenario(s: WhatIfScenario, name: Name): string {
   const list = (ids: string[]) => ids.map(name).join(', ')
   const parts: string[] = []
-  if (s.championIds.length === 1) parts.push(`${name(s.championIds[0]!)} wins the league.`)
+  if (s.undecidedIds.length > 0)
+    parts.push(`${list(s.undecidedIds)} are level on lives, and who wins is not known yet.`)
+  else if (s.championIds.length === 1) parts.push(`${name(s.championIds[0]!)} wins the league.`)
   else if (s.championIds.length > 1) parts.push(`${list(s.championIds)} are co-champions.`)
   else if (s.finalistIds.length > 0)
     parts.push(`${list(s.finalistIds)} finish tied; the commissioner decides.`)
-  if (s.championIds.length === 0 && s.finalistIds.length === 0 && s.reprievedIds.length > 0)
+  if (
+    s.championIds.length === 0 &&
+    s.finalistIds.length === 0 &&
+    s.undecidedIds.length === 0 &&
+    s.reprievedIds.length > 0
+  )
     parts.push(
       `${list(s.reprievedIds)} would all go out together, so they play on with one life each.`,
     )
   if (s.eliminatedIds.length > 0) parts.push(`${list(s.eliminatedIds)} eliminated.`)
-  if (s.championIds.length === 0 && s.finalistIds.length === 0)
+  if (s.championIds.length === 0 && s.finalistIds.length === 0 && s.undecidedIds.length === 0)
     parts.push(s.remainingIds.length > 0 ? `${list(s.remainingIds)} remain.` : 'Nobody remains.')
   if (s.tiebreak) parts.push(TIEBREAK_TEXT[s.tiebreak])
   if (!s.settled) parts.push('Not settled yet.')
@@ -354,10 +361,14 @@ export function AtStake({
           )}
         </div>
       )}
-      {!hold && scenarios === null && (
+      {!hold && scenarios === null && p.scenariosOmitted && p.scenariosOmitted !== 'none-open' && (
         <p className="mt-4 text-sm text-ink-400">
-          More than {MAX_SCENARIO_GAMES} games are open, too many to list every way the league could
-          end. Each game above says what it means for the players on it.
+          {p.scenariosOmitted === 'too-many-games'
+            ? `More than ${MAX_SCENARIO_GAMES} games are open, too many to list every way the league could end.`
+            : p.scenariosOmitted === 'sealed-pick'
+              ? 'Some picks are not visible yet, so the ways the league could end are not listed.'
+              : 'A game is postponed, so the ways the league could end are not listed.'}{' '}
+          Each game above says what it means for the players on it.
         </p>
       )}
     </section>

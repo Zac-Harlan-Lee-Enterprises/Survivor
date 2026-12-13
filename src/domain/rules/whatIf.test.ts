@@ -495,6 +495,82 @@ describe('projectWeek: the last week', () => {
   })
 })
 
+describe('projectWeek: a margin that does not exist yet', () => {
+  // Week 17 is final with different margins (ann +10, bob +1). Week 18 has not been
+  // played, so the engine, counting a missing score as 0, would crown ann on week 17.
+  const snap = () =>
+    scenario()
+      .weeks(17, 18)
+      .withSettings({ simultaneousEliminationPolicy: 'play-it-out' })
+      .players('ann', 'bob')
+      .game(17, 'GB', 'CHI', { final: 'GB', score: [20, 10] })
+      .game(17, 'DEN', 'KC', { final: 'DEN', score: [11, 10] })
+      .game(18, 'DAL', 'PHI')
+      .game(18, 'NE', 'NYJ')
+      .pick('ann', 17, 'GB')
+      .pick('bob', 17, 'DEN')
+      .pick('ann', 18, 'DAL')
+      .pick('bob', 18, 'NE')
+      .build()
+  const locked = new Date(new Date(kickoffFor(18)).getTime() - 2 * 60_000)
+
+  it('names no champion, and says who it is between', () => {
+    const p = projectWeek(snap(), { now: locked })
+    const both = p.scenarios!.find((x) => Object.values(x.results).every((r) => r === 'home'))!
+    expect(both.tiebreak).toBe('margin-pending')
+    expect(both.championIds).toEqual([])
+    expect(both.finalistIds).toEqual([])
+    expect([...both.undecidedIds].sort()).toEqual(['ann', 'bob'])
+  })
+
+  it('the engine on the same snapshot does crown ann on the missing margin (why this matters)', () => {
+    const hypo = snap()
+    hypo.games = hypo.games.map((g) =>
+      g.week === 18 ? { ...g, status: 'final' as const, winnerTeamId: g.homeTeamId } : g,
+    )
+    expect(evaluateSeason(hypo, { now: locked }).championIds).toEqual(['ann'])
+  })
+
+  it('a lives decision is still a decision, with nobody undecided', () => {
+    const s = scenario()
+      .weeks(17, 18)
+      .withSettings({ simultaneousEliminationPolicy: 'play-it-out' })
+      .player('ann')
+      .player('bob', { livesOverride: 2 })
+      .game(17, 'GB', 'CHI', { final: 'GB', score: [20, 10] })
+      .game(17, 'DEN', 'KC', { final: 'DEN', score: [11, 10] })
+      .game(18, 'DAL', 'PHI')
+      .game(18, 'NE', 'NYJ')
+      .pick('ann', 17, 'GB')
+      .pick('bob', 17, 'DEN')
+      .pick('ann', 18, 'DAL')
+      .pick('bob', 18, 'NE')
+      .build()
+    const p = projectWeek(s, { now: locked })
+    const both = p.scenarios!.find((x) => Object.values(x.results).every((r) => r === 'home'))!
+    expect(both.tiebreak).toBe('lives')
+    expect(both.championIds).toEqual(['ann'])
+    expect(both.undecidedIds).toEqual([])
+  })
+
+  it('says why the scenario list is missing', () => {
+    const sealed = base().players('ann', 'bob').game(W, 'GB', 'CHI').pick('ann', W, 'GB').build()
+    sealed.hiddenPicks = [{ playerId: 'bob', week: W }]
+    expect(projectWeek(sealed, { now: LOCKED }).scenariosOmitted).toBe('sealed-pick')
+    const postponed = base()
+      .players('ann')
+      .game(W, 'GB', 'CHI', { status: 'postponed' })
+      .pick('ann', W, 'GB')
+      .build()
+    expect(projectWeek(postponed, { now: LOCKED }).scenariosOmitted).toBe('postponed-game')
+    expect(
+      projectWeek(base().players('ann').game(W, 'GB', 'CHI').pick('ann', W, 'GB').build(), {
+        now: LOCKED,
+      }).scenariosOmitted,
+    ).toBeNull()
+  })
+})
+
 describe('ridersByGame', () => {
   it('names who rode each side and leaves sealed picks out', () => {
     const s = base()

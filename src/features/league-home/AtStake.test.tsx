@@ -179,4 +179,121 @@ describe('AtStake', () => {
       screen.getByText(/Bob made no pick, which costs no life in this league/),
     ).toBeInTheDocument()
   })
+
+  describe('the sentence for each way the last week is settled', () => {
+    const k18 = kickoffFor(18)
+    const LOCKED18 = new Date(new Date(k18).getTime() - 2 * 60_000)
+    const PLAYING18 = new Date(new Date(k18).getTime() + 3_600_000)
+    const last = () =>
+      scenario().weeks(18, 18).withSettings({ simultaneousEliminationPolicy: 'play-it-out' })
+    const live = (a: [number, number], b: [number, number], lives?: number) => {
+      let sc = last().player('ann')
+      sc = lives ? sc.player('bob', { livesOverride: lives }) : sc.player('bob')
+      return sc
+        .game(18, 'GB', 'CHI', { status: 'in_progress', score: a })
+        .game(18, 'DEN', 'KC', { status: 'in_progress', score: b })
+        .pick('ann', 18, 'GB')
+        .pick('bob', 18, 'DEN')
+    }
+    const holdText = (snap: ReturnType<ReturnType<typeof live>['build']>) => {
+      wrap(
+        <AtStake
+          projection={projectWeek(snap, { now: PLAYING18 })}
+          profileOf={profileOf}
+          tz="UTC"
+        />,
+      )
+      return screen.getByTestId('if-scores-hold').textContent ?? ''
+    }
+
+    it('lives', () => {
+      expect(holdText(live([30, 3], [10, 9], 2).build())).toContain('Most lives left decides it.')
+    })
+    it('season margin', () => {
+      expect(holdText(live([30, 3], [10, 9]).build())).toContain(
+        'Level on lives; the season point margin decides it.',
+      )
+    })
+    it('final-week margin', () => {
+      const snap = scenario()
+        .weeks(17, 18)
+        .withSettings({ simultaneousEliminationPolicy: 'play-it-out' })
+        .players('ann', 'bob')
+        .game(17, 'GB', 'CHI', { final: 'GB', score: [20, 10] })
+        .game(17, 'DEN', 'KC', { final: 'DEN', score: [16, 10] })
+        .game(18, 'DAL', 'PHI', { status: 'in_progress', score: [13, 10] })
+        .game(18, 'NE', 'NYJ', { status: 'in_progress', score: [17, 10] })
+        .pick('ann', 17, 'GB')
+        .pick('bob', 17, 'DEN')
+        .pick('ann', 18, 'DAL')
+        .pick('bob', 18, 'NE')
+        .build()
+      expect(holdText(snap as never)).toContain(
+        'Level on lives and season margin; the week’s point margin decides it.',
+      )
+    })
+    it('dead heat', () => {
+      expect(holdText(live([10, 3], [17, 10]).build())).toContain(
+        'Level on lives and both margins; the commissioner decides.',
+      )
+    })
+    it('a recorded commissioner decision', () => {
+      expect(holdText(live([10, 3], [17, 10]).decide(['bob']).build())).toContain(
+        'The commissioner has recorded the result.',
+      )
+    })
+    it('margin pending, before the scores exist', () => {
+      const snap = last()
+        .players('ann', 'bob')
+        .game(18, 'GB', 'CHI')
+        .game(18, 'DEN', 'KC')
+        .pick('ann', 18, 'GB')
+        .pick('bob', 18, 'DEN')
+        .build()
+      wrap(
+        <AtStake
+          projection={projectWeek(snap, { now: LOCKED18 })}
+          profileOf={profileOf}
+          tz="UTC"
+        />,
+      )
+      expect(screen.getByTestId('scenarios').textContent).toContain(
+        'Level on lives; point margins would decide it, and some scores are not in yet.',
+      )
+    })
+  })
+
+  it('names no winner from a margin that is not there, and no sentence contradicts itself', () => {
+    const snap = scenario()
+      .weeks(17, 18)
+      .withSettings({ simultaneousEliminationPolicy: 'play-it-out' })
+      .players('ann', 'bob')
+      .game(17, 'GB', 'CHI', { final: 'GB', score: [20, 10] })
+      .game(17, 'DEN', 'KC', { final: 'DEN', score: [11, 10] })
+      .game(18, 'DAL', 'PHI')
+      .game(18, 'NE', 'NYJ')
+      .pick('ann', 17, 'GB')
+      .pick('bob', 17, 'DEN')
+      .pick('ann', 18, 'DAL')
+      .pick('bob', 18, 'NE')
+      .build()
+    const now = new Date(new Date(kickoffFor(18)).getTime() - 2 * 60_000)
+    wrap(<AtStake projection={projectWeek(snap, { now })} profileOf={profileOf} tz="UTC" />)
+    const text = screen.getByTestId('scenarios').textContent ?? ''
+    expect(text).toContain('Ann, Bob are level on lives, and who wins is not known yet.')
+    const pending = within(screen.getByTestId('scenarios'))
+      .getAllByRole('listitem')
+      .filter((li) => /scores are not in yet/.test(li.textContent ?? ''))
+    expect(pending.length).toBeGreaterThan(0)
+    for (const li of pending) expect(li.textContent).not.toMatch(/wins the league/)
+  })
+
+  it('says why the list of endings is missing', () => {
+    const snap = base().players('ann', 'bob').game(W, 'GB', 'CHI').pick('ann', W, 'GB').build()
+    snap.hiddenPicks = [{ playerId: 'bob', week: W }]
+    wrap(<AtStake projection={projectWeek(snap, { now: LOCKED })} profileOf={profileOf} tz="UTC" />)
+    expect(
+      screen.getByText(/Some picks are not visible yet, so the ways the league could end/),
+    ).toBeInTheDocument()
+  })
 })

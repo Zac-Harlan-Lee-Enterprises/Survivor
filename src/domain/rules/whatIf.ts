@@ -87,6 +87,11 @@ export interface WhatIfScenario {
   reprievedIds: string[]
   championIds: string[]
   finalistIds: string[]
+  /**
+   * Players the final-week tiebreak is between when it would turn on a point
+   * margin that does not exist yet (`margin-pending`): no champion is named.
+   */
+  undecidedIds: string[]
   /** Every survivor's pick is resolved. False while a hidden pick or unfinished game remains. */
   settled: boolean
   /** In the last week with several left: what separates them. Null otherwise. */
@@ -105,8 +110,10 @@ export interface WeekProjection {
   games: WhatIfGame[]
   /** The league if every open game ends as it stands. Null unless every open game is under way with a score. */
   ifScoresHold: WhatIfScenario | null
-  /** Every home/away combination of the open games. Null when there are too many open games to list. */
+  /** Every home/away combination of the open games. Null when they cannot be listed (see `scenariosOmitted`). */
   scenarios: WhatIfScenario[] | null
+  /** Why `scenarios` is null: more open games than `MAX_SCENARIO_GAMES`, a sealed pick, a postponed game, or none open. */
+  scenariosOmitted: 'too-many-games' | 'sealed-pick' | 'postponed-game' | 'none-open' | null
 }
 
 export interface ProjectOptions {
@@ -216,6 +223,7 @@ function scenarioFrom(
   // The tiebreak is the engine's own account of how it settled (ev.tiebreak); this
   // only notes when the margin it leaned on is not known yet.
   let tiebreak: TiebreakBasis | null = null
+  let undecidedIds: string[] = []
   if (ev.tiebreak) {
     const { step, candidates } = ev.tiebreak
     if (step === 'lives' || step === 'commissioner-decision') tiebreak = step
@@ -229,6 +237,9 @@ function scenarioFrom(
         return g ? hasScores(g) : true
       })
       tiebreak = known ? step : 'margin-pending'
+      // The engine counts a missing score as a margin of 0 and may name a winner on
+      // it. That winner is not real: report the candidates as undecided.
+      if (!known) undecidedIds = [...candidates]
     }
   }
 
@@ -237,8 +248,9 @@ function scenarioFrom(
     remainingIds: remaining.map((s) => s.playerId),
     eliminatedIds: out.map((x) => x.s.playerId),
     reprievedIds: reprieved.map((x) => x.s.playerId),
-    championIds: ev.championIds,
-    finalistIds: ev.finalistIds,
+    championIds: undecidedIds.length > 0 ? [] : ev.championIds,
+    finalistIds: undecidedIds.length > 0 ? [] : ev.finalistIds,
+    undecidedIds,
     settled: weekSummary(ev, week)?.settled ?? false,
     tiebreak,
   }
@@ -378,6 +390,16 @@ export function projectWeek(snapshot: SeasonSnapshot, options: ProjectOptions): 
   let ifScoresHold: WhatIfScenario | null = null
   let scenarios: WhatIfScenario[] | null = null
   const sealedAny = riders.some((r) => r.pickState === 'hidden')
+  const scenariosOmitted: WeekProjection['scenariosOmitted'] =
+    open.length === 0
+      ? 'none-open'
+      : !openIds.every(decidable)
+        ? 'postponed-game'
+        : sealedAny
+          ? 'sealed-pick'
+          : open.length > MAX_SCENARIO_GAMES
+            ? 'too-many-games'
+            : null
   if (open.length > 0 && openIds.every(decidable) && !sealedAny) {
     const hold: Record<string, SideResult> = {}
     let holdable = true
@@ -410,6 +432,7 @@ export function projectWeek(snapshot: SeasonSnapshot, options: ProjectOptions): 
     games,
     ifScoresHold,
     scenarios,
+    scenariosOmitted,
   }
 }
 
