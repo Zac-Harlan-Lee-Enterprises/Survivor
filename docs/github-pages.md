@@ -11,6 +11,16 @@ GitHub Pages is a static host: no Node, no server rendering, no API routes, no r
   - `.nojekyll` so Pages serves every file verbatim.
 - Routing is **hash-based** (`react-router` `HashRouter`), so refreshing `/Survivor/#/players/maya-israel` requests `/Survivor/` — always a real file.
 
+## Link preview and search engines
+
+`build/githubPagesPlugin.ts` also adds to the built `index.html` (via `build/linkPreview.ts`, pure and unit-tested):
+
+- Open Graph and Twitter card tags (`og:title`, `og:description`, `og:type`, `og:url`, `og:image`, `twitter:card` = `summary_large_image`, ...). The absolute `og:url` and `og:image` are `<origin><base>...`: the base is the same one the rest of the build uses, the origin is `VITE_SITE_URL` or else `https://<owner>.github.io` from `GITHUB_REPOSITORY`. With neither (a local build) those absolute-URL tags are left out, since crawlers ignore relative ones.
+- `<meta name="robots" content="noindex, nofollow">`, also in `404.html`. A `robots.txt` is **not** the mechanism: crawlers read it only at the host root (`https://<owner>.github.io/robots.txt`), which a project Pages site does not control, so a file under `/Survivor/` is ignored. The meta tag is. It asks well-behaved crawlers not to index; it does not make the site private.
+- The preview image is `public/og-image.png` (1200x630), rendered by `npm run og:render` (`scripts/render-og-image.mjs`, using the existing `sharp`). It carries the league name, tagline and the header's shield only: no member's name, nickname or photo, and neither do any meta tags. The one unavoidable exception is the Pages host name in the URL tags, which comes from the GitHub organisation.
+
+`tests/unit/linkPreview.test.ts` builds under `/Survivor/` and asserts all of this on the built `index.html` and `404.html`.
+
 ## Local verification identical to Pages
 
 ```bash
