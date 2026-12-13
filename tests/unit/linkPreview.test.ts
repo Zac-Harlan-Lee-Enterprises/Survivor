@@ -119,7 +119,7 @@ describe('the built pages (vite build under /Survivor/)', () => {
 
   it('no meta tag text, and no generator source, names a league member', () => {
     // URL-valued tags are skipped: the Pages host name itself comes from the
-    // GitHub organisation (zac-harlan-...), which no tag text can change.
+    // GitHub organisation name, which no tag text can change.
     const texts = (html: string) =>
       (html.match(/<meta[^>]*>/g) ?? [])
         .filter((tag) => !/content="https?:\/\//.test(tag))

@@ -15,7 +15,7 @@ describe('resolveBasePath (GitHub Pages repository subpath)', () => {
     expect(resolveBasePath('')).toBe('/')
     expect(resolveBasePath('/')).toBe('/')
     expect(resolveBasePath('./')).toBe('/')
-    expect(resolveBasePath('zac.github.io')).toBe('/')
+    expect(resolveBasePath('owner.github.io')).toBe('/')
   })
 
   it('derives the base from GITHUB_REPOSITORY in CI', () => {

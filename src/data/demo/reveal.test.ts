@@ -4,6 +4,9 @@ import fixture from './fixtures/demo-season.json'
 import { createDemoLeagueRepository, createDemoPickRepository } from './repositories'
 import { DemoStore } from './store'
 
+/** The league owner, read from the seed rather than named here. */
+const OWNER = fixture.memberships.find((m) => m.role === 'commissioner')!.playerId
+
 /**
  * Local commissioner mode reveals every pick immediately; nothing else does.
  *
@@ -22,7 +25,7 @@ function ctxFor(opts: { isCommissioner: boolean; revealAllPicks?: boolean }) {
   return {
     store: new DemoStore(snapshot, null),
     clock: { now: () => BEFORE_DEADLINE, isPinned: () => true },
-    viewer: () => ({ playerId: 'zac-harlan', isCommissioner: opts.isCommissioner }),
+    viewer: () => ({ playerId: OWNER, isCommissioner: opts.isCommissioner }),
     assetBase: '/',
     revealAllPicks: opts.revealAllPicks,
   }
@@ -49,7 +52,7 @@ describe('local commissioner reveal', () => {
   it('conceals for the published build, where the flag is off', async () => {
     const ctx = ctxFor({ isCommissioner: true, revealAllPicks: false })
     const picks = await createDemoPickRepository(ctx).listPicks(seasonId)
-    const others = picks.filter((p) => p.week === OPEN_WEEK && p.playerId !== 'zac-harlan')
+    const others = picks.filter((p) => p.week === OPEN_WEEK && p.playerId !== OWNER)
     expect(others).toHaveLength(0)
   })
 
@@ -78,7 +81,7 @@ describe('local commissioner reveal', () => {
   it('conceals from a signed-in player even locally — asking what they see is answered honestly', async () => {
     const ctx = ctxFor({ isCommissioner: false, revealAllPicks: true })
     const picks = await createDemoPickRepository(ctx).listPicks(seasonId)
-    const others = picks.filter((p) => p.week === OPEN_WEEK && p.playerId !== 'zac-harlan')
+    const others = picks.filter((p) => p.week === OPEN_WEEK && p.playerId !== OWNER)
     expect(others).toHaveLength(0)
   })
 })

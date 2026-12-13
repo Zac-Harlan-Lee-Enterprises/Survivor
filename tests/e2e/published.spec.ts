@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { ROSTER_SIZE, stubEspnOffline } from './helpers'
+import { PLAYER, PLAYER_ID, ROSTER_SIZE, stubEspnOffline } from './helpers'
 
 /**
  * The bundle exactly as GitHub Pages serves it.
@@ -23,12 +23,14 @@ test.describe('published site offers no way to pick', () => {
     await expect(page.getByRole('heading', { name: /still standing/i })).toContainText(
       String(ROSTER_SIZE),
     )
-    await expect(page.getByRole('img', { name: /headshot of maya israel/i }).first()).toBeVisible()
+    await expect(
+      page.getByRole('img', { name: new RegExp(`headshot of ${PLAYER}`, 'i') }).first(),
+    ).toBeVisible()
     // Read-only pages remain reachable.
     for (const [name, path] of [
       ['leaderboard', './#/leaderboard'],
       ['grid', './#/grid'],
-      ['profile', './#/players/maya-israel'],
+      ['profile', `./#/players/${PLAYER_ID}`],
       ['rules', './#/rules'],
     ] as const) {
       await page.goto(path)

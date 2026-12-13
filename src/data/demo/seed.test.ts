@@ -35,9 +35,9 @@ describe('demo seed fingerprint', () => {
   it('is stable for the same fixture and changes when the roster changes', () => {
     expect(fixtureFingerprint(fixtureA)).toBe(fixtureFingerprint(structuredClone(fixtureA)))
     const reseeded = scenario()
-      .players('maya', 'zac')
+      .players('mia', 'sam')
       .game(1, 'GB', 'CHI')
-      .pick('maya', 1, 'GB')
+      .pick('mia', 1, 'GB')
       .build()
     expect(fixtureFingerprint(reseeded)).not.toBe(fixtureFingerprint(fixtureA))
   })
@@ -47,7 +47,7 @@ describe('demo seed fingerprint', () => {
     // leave stale data on screen after a reseed.
     const sameSeasonNewRoster = {
       ...structuredClone(fixtureA),
-      profiles: [{ playerId: 'maya', displayName: 'Maya Example', imageId: null }],
+      profiles: [{ playerId: 'mia', displayName: 'Mia Example', imageId: null }],
     }
     expect(sameSeasonNewRoster.season.id).toBe(fixtureA.season.id)
     expect(fixtureFingerprint(sameSeasonNewRoster)).not.toBe(fixtureFingerprint(fixtureA))
@@ -77,11 +77,11 @@ describe('demo seed fingerprint', () => {
     // new seed had failed to load, because signed out sees the least.
     storage.setItem(
       'survivor:demo:state:v1',
-      JSON.stringify({ sessionPlayerId: 'zac-harlan', snapshot: {} }),
+      JSON.stringify({ sessionPlayerId: 'sam-example', snapshot: {} }),
     )
     const outcome = resetDemoStorageIfStale(fixtureA, storage)
     expect(outcome.reset).toBe(true)
-    expect(outcome.sessionPlayerId).toBe('zac-harlan')
+    expect(outcome.sessionPlayerId).toBe('sam-example')
     expect(storage.getItem('survivor:demo:state:v1')).toBeNull()
   })
 

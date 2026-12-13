@@ -5,6 +5,9 @@ import type { EspnClient } from '../nfl/espnClient'
 import { createDemoNFLProvider } from './repositories'
 import { DemoStore } from './store'
 
+/** The league owner, read from the seed rather than named here. */
+const OWNER = fixture.memberships.find((m) => m.role === 'commissioner')!.playerId
+
 /**
  * Live-score sync in demo mode. Two starting points matter:
  *   - an established league whose schedule already came from the provider
@@ -55,7 +58,7 @@ function harness(games: NFLGame[], snapshot = base(), liveDetail: Record<string,
   const ctx = {
     store,
     clock: { now: () => OBSERVED, isPinned: () => true },
-    viewer: () => ({ playerId: 'zac-harlan', isCommissioner: true }),
+    viewer: () => ({ playerId: OWNER, isCommissioner: true }),
     assetBase: '/',
   }
   return { store, provider: createDemoNFLProvider(ctx, espn), espn }
@@ -100,7 +103,7 @@ describe('demo live-score sync — established league (ships with the real sched
 
     // All three Chargers backers survive; the Lions game is still pending.
     const ev = evaluateSeason(scored.store.snapshot(), { now: OBSERVED })
-    for (const id of ['zac-harlan', 'nate-adams', 'stacey-markendorff']) {
+    for (const id of [OWNER, 'nate-adams', 'stacey-markendorff']) {
       expect(findStanding(ev, id)?.livesRemaining, id).toBe(3)
       expect(findStanding(ev, id)?.currentOutcome, id).toBe('win')
     }
@@ -184,7 +187,7 @@ describe('demo live-score sync — established league (ships with the real sched
       {
         store: h.store,
         clock: { now: () => OBSERVED },
-        viewer: () => ({ playerId: 'zac-harlan', isCommissioner: true }),
+        viewer: () => ({ playerId: OWNER, isCommissioner: true }),
         assetBase: '/',
       },
       {

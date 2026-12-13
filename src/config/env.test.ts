@@ -24,7 +24,7 @@ describe('parseConfig — published vs local', () => {
       VITE_COGNITO_AUTHORITY: 'https://cognito-idp.us-east-1.amazonaws.com/us-east-1_abc',
       VITE_COGNITO_CLIENT_ID: 'client',
     }
-    expect(parseConfig(connected, { hostname: 'zac.github.io' }).readOnly).toBe(false)
+    expect(parseConfig(connected, { hostname: 'owner.github.io' }).readOnly).toBe(false)
   })
 
   it('can be forced either way for previewing and for tests', () => {

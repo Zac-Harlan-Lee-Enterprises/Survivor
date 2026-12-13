@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
-import { COMMISSIONER, PLAYER, resetDemo, signInAs } from './helpers'
+import { COMMISSIONER, PLAYER, PLAYER_ID, resetDemo, signInAs } from './helpers'
 
 /** WCAG 2.x A/AA automated checks (axe-core) on the primary screens. */
 
@@ -8,7 +8,7 @@ const ROUTES = [
   { name: 'league home', path: './', signIn: null },
   { name: 'leaderboard', path: './#/leaderboard', signIn: null },
   { name: 'season grid', path: './#/grid', signIn: null },
-  { name: 'player profile', path: './#/players/maya-israel', signIn: null },
+  { name: 'player profile', path: `./#/players/${PLAYER_ID}`, signIn: null },
   { name: 'sign in', path: './#/sign-in', signIn: null },
   { name: 'player dashboard', path: './#/me', signIn: PLAYER },
   { name: 'pick page', path: './#/pick', signIn: PLAYER },

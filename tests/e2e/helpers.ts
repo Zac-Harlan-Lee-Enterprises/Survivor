@@ -87,6 +87,8 @@ export function weekShape(week: number): { games: number; byes: number } {
 }
 
 export const PLAYER = 'Maya Israel'
+/** The seeded player's id, for routes (`#/players/<id>`). */
+export const PLAYER_ID = 'maya-israel'
 export const COMMISSIONER = 'Zac Harlan'
 
 /** Pinned "now" for every test: before any week 1 kickoff, so picks are open. */

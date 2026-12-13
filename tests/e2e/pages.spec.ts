@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { resetDemo } from './helpers'
+import { PLAYER, PLAYER_ID, resetDemo } from './helpers'
 
 /**
  * GitHub Pages behaviour under a repository subpath (/Survivor/), served by
@@ -14,17 +14,19 @@ test.describe('GitHub Pages subpath hosting', () => {
     })
     await resetDemo(page)
     await expect(page.getByRole('heading', { level: 1 })).toContainText(/week 1/i)
-    await expect(page.getByRole('img', { name: /headshot of maya israel/i }).first()).toBeVisible()
+    await expect(
+      page.getByRole('img', { name: new RegExp(`headshot of ${PLAYER}`, 'i') }).first(),
+    ).toBeVisible()
     expect(failed, 'no asset may 404 under the subpath').toEqual([])
   })
 
   test('refreshing a nested hash route keeps the page', async ({ page }) => {
     await resetDemo(page)
-    await page.goto('./#/players/maya-israel')
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(/maya israel/i)
+    await page.goto(`./#/players/${PLAYER_ID}`)
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(new RegExp(PLAYER, 'i'))
     await page.reload()
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(/maya israel/i)
-    expect(page.url()).toContain('/Survivor/#/players/maya-israel')
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(new RegExp(PLAYER, 'i'))
+    expect(page.url()).toContain(`/Survivor/#/players/${PLAYER_ID}`)
   })
 
   test('a clean deep link is rewritten by 404.html into the hash route', async ({ page }) => {

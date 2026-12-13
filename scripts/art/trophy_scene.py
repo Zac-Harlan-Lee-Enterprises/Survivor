@@ -9,7 +9,7 @@ our own, not any league's trophy.
         -P scripts/art/trophy_scene.py -- --out /tmp/trophy \\
         [--frames 1] [--fps 12] [--samples 96] [--height 660] \\
         [--line1 "THE SUNDAY SURVIVORS"] [--line2 "2026 CHAMPION"] \\
-        [--name "Allison Petty"] [--only 0,15]
+        [--name "Ada Example"] [--only 0,15]
 
 --name adds the winner's name as a third line on the plaque, so the trophy
 can be re-engraved for the real champion at the end of the season.

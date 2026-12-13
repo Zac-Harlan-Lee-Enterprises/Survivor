@@ -289,12 +289,12 @@ describe('Headstone funeral timing', () => {
 describe('a row of graves', () => {
   it('gives each grave its own stone, fixed per player', () => {
     const ids = [
-      'craig-mowers',
-      'jared-marks',
-      'joseph-tomczuk',
-      'nate-adams',
-      'phyllis-collins',
-      'don-turner',
+      'player-0-example',
+      'player-1-example',
+      'player-2-example',
+      'player-3-example',
+      'player-4-example',
+      'player-5-example',
     ]
     const variants = ids.map(graveVariant)
     // Same player, same stone, every time.
@@ -311,12 +311,12 @@ describe('a row of graves', () => {
     wrap(
       <Headstone
         name="Nell Example"
-        playerId="nate-adams"
+        playerId="player-3-example"
         standing={standings().ann}
         size="hero"
       />,
     )
-    const v = graveVariant('nate-adams')
+    const v = graveVariant('player-3-example')
     const lean = document.querySelector('.headstone-lean') as HTMLElement
     expect(lean.style.getPropertyValue('--lean')).toBe(`${v.lean}deg`)
   })
@@ -325,12 +325,17 @@ describe('a row of graves', () => {
     vi.useFakeTimers()
     try {
       wrap(
-        <Headstone name="Nell Example" playerId="nate-adams" standing={standings().ann} funeral />,
+        <Headstone
+          name="Nell Example"
+          playerId="player-3-example"
+          standing={standings().ann}
+          funeral
+        />,
       )
       act(() => vi.advanceTimersByTime(FUNERAL_MS))
       const crow = document.querySelector('.funeral-crow')!
       expect(crow.classList.contains('is-left')).toBe(
-        graveVariant('nate-adams').crowSide === 'left',
+        graveVariant('player-3-example').crowSide === 'left',
       )
     } finally {
       vi.useRealTimers()
