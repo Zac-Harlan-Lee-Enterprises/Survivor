@@ -139,6 +139,50 @@ describe('snapshot redaction', () => {
   })
 })
 
+describe('DELETE /seasons/:id/players/:id/picks/:week (commissioner)', () => {
+  let h: Harness
+  const commish = { sub: 'sub-c', email: 'commish@example.com' }
+  beforeEach(async () => {
+    h = await createHarness(baseSnapshot(), NOW)
+    await h.link('sub-c', 'commish')
+  })
+
+  it('removes the pick and leaves a tombstone the import honours', async () => {
+    const r = await h.call('DELETE', '/seasons/season-1/players/bob/picks/2', {
+      ...commish,
+      body: { reason: 'entered twice' },
+    })
+    expect(r.status).toBe(204)
+    expect(
+      (await h.repo.listPicks('season-1')).some((p) => p.playerId === 'bob' && p.week === 2),
+    ).toBe(false)
+    expect(await h.repo.isPickDeleted('season-1', 'bob', 2)).toBe(true)
+  })
+
+  it('a failed delete leaves the tombstone AND the pick, so an import cannot lose or resurrect anything, and a retry finishes', async () => {
+    const real = h.store.delete.bind(h.store)
+    let fail = true
+    h.store.delete = async (PK: string, SK: string) => {
+      if (fail) throw new Error('boom')
+      return real(PK, SK)
+    }
+    await expect(h.repo.deletePick('season-1', 'bob', 2, String(NOW))).rejects.toThrow('boom')
+    expect(await h.repo.isPickDeleted('season-1', 'bob', 2)).toBe(true)
+    expect(
+      (await h.repo.listPicks('season-1')).some((p) => p.playerId === 'bob' && p.week === 2),
+    ).toBe(true)
+    fail = false
+    const r = await h.call('DELETE', '/seasons/season-1/players/bob/picks/2', {
+      ...commish,
+      body: { reason: 'retry' },
+    })
+    expect(r.status).toBe(204)
+    expect(
+      (await h.repo.listPicks('season-1')).some((p) => p.playerId === 'bob' && p.week === 2),
+    ).toBe(false)
+  })
+})
+
 describe('PUT /seasons/:id/picks/:week (player)', () => {
   let h: Harness
   beforeEach(async () => {

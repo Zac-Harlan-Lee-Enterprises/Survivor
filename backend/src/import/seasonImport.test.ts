@@ -365,5 +365,14 @@ describe('season import', () => {
     await expect(
       importSeason(repo, { ...fixture, decision: { seasonId: 'x' } as never }, base),
     ).rejects.toThrow(/does not carry/)
+    await expect(importSeason(repo, fixture, { ...base, seasonId: '-2026' })).rejects.toThrow(
+      /ids may only/,
+    )
+    await expect(importSeason(repo, fixture, { ...base, leagueId: 'League' })).rejects.toThrow(
+      /ids may only/,
+    )
+    await expect(
+      importSeason(repo, { ...fixture, gameOverrides: [{ gameId: 'x' } as never] }, base),
+    ).rejects.toThrow(/does not carry/)
   })
 })

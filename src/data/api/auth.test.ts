@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as oidc from 'oidc-client-ts'
 import { UserManager } from 'oidc-client-ts'
 import { buildOidcSettings, cognitoLogoutParams, withCognitoLogout } from './auth'
@@ -39,6 +40,8 @@ describe('Cognito sign-out', () => {
 })
 
 describe('token storage and the real sign-out URL', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
   const memory = () => {
     const data = new Map<string, string>()
     return {
@@ -87,7 +90,6 @@ describe('token storage and the real sign-out URL', () => {
     await client.createSigninRequest({ state: { returnTo: '#/pick' } })
     expect(session.data.size).toBeGreaterThan(0)
     expect(local.data.size).toBe(0)
-    vi.unstubAllGlobals()
   })
 
   it('builds a Cognito logout URL with client_id and logout_uri alongside id_token_hint', async () => {

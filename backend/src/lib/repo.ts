@@ -220,16 +220,21 @@ export class LeagueRepo {
    * Deletes a pick and leaves a tombstone, so the season import does not bring
    * it back on a re-run. (A later pick for that week simply replaces the pick row;
    * the tombstone only matters to the import.)
+   *
+   * Order matters: the tombstone goes FIRST. If the delete then fails, the pick is
+   * still there and the import skips it (its existing-pick check runs before the
+   * tombstone check), and the commissioner can retry. Deleting first would leave a
+   * window where a failed second write lets a later import restore the pick.
    */
   async deletePick(seasonId: string, playerId: string, week: number, at: string): Promise<void> {
     const { PK, SK } = K.pick(seasonId, playerId, week)
-    await this.store.delete(PK, SK)
     await this.store.put({
       ...K.pickDeleted(seasonId, playerId, week),
       playerId,
       week,
       deletedAt: at,
     })
+    await this.store.delete(PK, SK)
   }
 
   async isPickDeleted(seasonId: string, playerId: string, week: number): Promise<boolean> {
