@@ -39,7 +39,8 @@ const EXEMPT: Record<string, string> = {
   'src/lib/epitaphs.ts': 'the epitaph table is keyed by seeded player id and written about them',
   'tests/e2e/commissioner.spec.ts': 'finds roster rows by the name the page prints',
   'tests/e2e/graveyard.spec.ts': 'finds seeded graves by the name the page prints',
-  'tests/e2e/helpers.ts': 'the one place the e2e specs name the seeded player and owner',
+  'tests/e2e/helpers.ts':
+    'shared constants naming the seeded player and owner (the exempt specs below also look rows up by the printed name)',
   'tests/e2e/player.spec.ts': 'finds roster rows by the name the page prints',
   'tests/unit/epitaphFacts.test.ts': 'asserts the seeded picks behind each epitaph',
   'tests/unit/leagueMessageFacts.test.ts': 'asserts the seeded picks behind the weekly note',
@@ -71,7 +72,7 @@ const scanned = tracked.filter(
         'src/lib/epitaphs.ts',
         'public/headshots/manifest.json',
       ].includes(f)) &&
-    !/^scripts\/data\//.test(f),
+    f !== 'scripts/data/nfl-2026-schedule.json',
 )
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -80,13 +81,23 @@ const TERMS = [
   ...IDS,
   ...FIRST_NAMES.filter((n) => !FIRST_NAME_COLLISIONS.includes(n)),
 ].map((t) => new RegExp(`(?<![A-Za-z0-9])${escape(t)}(?![A-Za-z0-9])`, 'i'))
+/**
+ * The colliding first names are skipped as bare words, but not inside an id
+ * shape (`week7-<name>-...`, `pick-<name>-...`), where they name a member.
+ * Limit: a first name glued into camelCase (`isFirstname`) is not matched; a
+ * match there would hit ordinary words.
+ */
+const COLLISION_SLUGS = FIRST_NAME_COLLISIONS.map(
+  (n) => new RegExp(`(?:week\\d+|pick)-${escape(n)}-`, 'i'),
+)
+const NAMING = [...TERMS, ...COLLISION_SLUGS]
 
 /** 1-based line numbers where a member is named. */
 const linesNaming = (f: string) =>
   readFileSync(f, 'utf8')
     .replace(ORGANISATION, (m) => ' '.repeat(m.length))
     .split('\n')
-    .flatMap((line, i) => (TERMS.some((re) => re.test(line)) ? [i + 1] : []))
+    .flatMap((line, i) => (NAMING.some((re) => re.test(line)) ? [i + 1] : []))
 
 describe('no real member is named outside the seeded data', () => {
   it('knows the roster it is guarding and the files it scans', () => {
@@ -103,12 +114,17 @@ describe('no real member is named outside the seeded data', () => {
   })
 
   it('catches the shapes that slipped through before', () => {
-    const hit = (s: string) => TERMS.some((re) => re.test(s))
+    const hit = (s: string) => NAMING.some((re) => re.test(s))
     const [first, last] = NAMES[0]!.split(' ')
     expect(hit(`${first}`)).toBe(true)
     expect(hit(`${NAMES[0]!.toLowerCase()}`)).toBe(true)
     expect(hit(`pick-${IDS[0]}-3`)).toBe(true)
     expect(hit('the Sunday game')).toBe(false)
+    for (const n of FIRST_NAME_COLLISIONS) {
+      expect(hit(`week7-${n.toLowerCase()}-texans`), n).toBe(true)
+      expect(hit(`pick-${n.toLowerCase()}-3`), n).toBe(true)
+      expect(hit(`${n} at home`), 'a bare word stays allowed').toBe(false)
+    }
     expect(last).toBeTruthy()
   })
 
