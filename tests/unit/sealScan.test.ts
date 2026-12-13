@@ -21,6 +21,12 @@ describe('findEarlyPickIdsInText', () => {
     expect(findEarlyPickIdsInText('{\\"gameId\\":\\"2026-w15-GB-at-CHI\\"}', [15])).toHaveLength(1)
     expect(findEarlyPickIdsInText('{"id":"2026-w15-GB-at-CHI"}', [15])).toEqual([])
   })
+  it('matches zero-padded game ids of weeks 1 to 9, and template literals', () => {
+    expect(findEarlyPickIdsInText('{gameId:`2026-w05-GB-at-CHI`}', [5])).toHaveLength(1)
+    expect(findEarlyPickIdsInText('{gameId:"2026-w01-NE-at-SEA"}', [1])).toHaveLength(1)
+    expect(findEarlyPickIdsInText('{gameId:"2026-w10-NE-at-SEA"}', [1])).toEqual([])
+    expect(findEarlyPickIdsInText('{gameId:"2026-w01-NE-at-SEA"}', [10])).toEqual([])
+  })
   it('does not confuse week 1 with week 15', () => {
     expect(findEarlyPickIdsInText('pick-ann-15', [1])).toEqual([])
   })
@@ -88,4 +94,39 @@ describe('a real vite build', () => {
     expect(hits.join(' ')).toContain('pick-planted-15')
     expect(hits.join(' ')).toContain('pick-escaped-15')
   }, 120_000)
+
+  it('catches an odd-id pick (id not pick-<player>-<week>) of an open week, by its gameId', async () => {
+    for (const week of [15, 5]) {
+      const game = snapshot.games.find((g) => g.week === week)!
+      const planted = JSON.parse(readFileSync(fixturePath, 'utf8'))
+      planted.picks.push({
+        id: 'zz-odd-id',
+        leagueId: 'demo-league',
+        seasonId: 'demo-2026',
+        playerId: 'planted',
+        week,
+        teamId: game.homeTeamId,
+        gameId: game.id,
+        submittedAt: '2026-12-14T15:00:00.000Z',
+        updatedAt: '2026-12-14T15:00:00.000Z',
+        version: 1,
+        source: 'commissioner',
+      })
+      const dir = mkdtempSync(join(tmpdir(), 'seal-odd-'))
+      const file = join(dir, 'planted.json')
+      writeFileSync(file, JSON.stringify(planted))
+      const text = await buildText(
+        `import f from ${JSON.stringify(file)}\nconsole.log(f.picks.length)\n`,
+      )
+      // The planted pick must be the only reason for a hit (week 5 is locked in the real fixture).
+      const plantedHits = findEarlyPickIdsInText(text, [week])
+      const cleanHits = findEarlyPickIdsInText(
+        await buildText(
+          `import f from ${JSON.stringify(fixturePath)}\nconsole.log(f.picks.length)\n`,
+        ),
+        [week],
+      )
+      expect(plantedHits.length).toBeGreaterThan(cleanHits.length)
+    }
+  }, 180_000)
 })

@@ -202,18 +202,29 @@ const profiles: PlayerProfile[] = PEOPLE.map((p) => ({
 // ---------------------------------------------------------------------------
 /** { "<playerId>": { "<week>": "<TEAM>" } } — local only, never committed. */
 type Pending = Record<string, Record<string, string>>
-// Test hooks (tests/unit/generator.test.ts). They only take effect together with
-// FIXTURE_OUT_DIR, so a run that writes the real fixture always uses the real
-// clock and the real pending file.
+// Test hooks (tests/unit/generator.test.ts): FIXTURE_NOW and FIXTURE_PENDING are
+// honoured only when FIXTURE_OUT_DIR points somewhere other than the real fixture
+// directory. Aimed at the real directory they are refused, so a run that writes
+// the real fixture always uses the real clock and the real pending file.
+const realOut = resolve(process.cwd(), 'src/data/demo/fixtures')
 const testOut = process.env.FIXTURE_OUT_DIR
+const writesRealFixture = !testOut || resolve(testOut) === realOut
+if (writesRealFixture && (process.env.FIXTURE_NOW || process.env.FIXTURE_PENDING)) {
+  console.error(
+    'Refusing FIXTURE_NOW / FIXTURE_PENDING while writing the real fixture directory: ' +
+      'they exist only for tests that write elsewhere (set FIXTURE_OUT_DIR to a temp dir).',
+  )
+  process.exit(1)
+}
+const testMode = !writesRealFixture
 const pendingPath = resolve(
   process.cwd(),
-  (testOut && process.env.FIXTURE_PENDING) || 'data/local/pending-picks.json',
+  (testMode && process.env.FIXTURE_PENDING) || 'data/local/pending-picks.json',
 )
 const pending: Pending = existsSync(pendingPath)
   ? (JSON.parse(readFileSync(pendingPath, 'utf8')) as Pending)
   : {}
-const now = testOut && process.env.FIXTURE_NOW ? new Date(process.env.FIXTURE_NOW) : new Date()
+const now = testMode && process.env.FIXTURE_NOW ? new Date(process.env.FIXTURE_NOW) : new Date()
 
 function assemble(picks: Pick[], hiddenPicks: Array<{ playerId: string; week: number }>) {
   return SeasonSnapshotSchema.parse(buildSnapshot(picks, hiddenPicks))
@@ -346,7 +357,7 @@ if (early.length > 0) {
   process.exit(1)
 }
 
-const out = testOut ? resolve(testOut) : resolve(process.cwd(), 'src/data/demo/fixtures')
+const out = testOut ? resolve(testOut) : realOut
 mkdirSync(out, { recursive: true })
 writeFileSync(resolve(out, 'demo-season.json'), JSON.stringify(snapshot, null, 2) + '\n')
 console.log(

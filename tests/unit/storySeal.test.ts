@@ -29,6 +29,24 @@ describe('STORY holds no team for a week that has not locked', () => {
   })
 })
 
+describe('STORY entries are well formed', () => {
+  const { startWeek, endWeek } = fixture.season
+  it('every week is inside the season and every sealed receipt is a real time', () => {
+    const bad: string[] = []
+    for (const [playerId, weeks] of Object.entries(STORY)) {
+      for (const [weekStr, entry] of Object.entries(weeks)) {
+        const w = Number(weekStr)
+        if (!Number.isInteger(w) || w < startWeek || w > endWeek)
+          bad.push(`${playerId} week ${weekStr}`)
+        if (entry && isSealed(entry) && Number.isNaN(Date.parse(entry[1]))) {
+          bad.push(`${playerId} week ${weekStr}: sealed receipt is not a time`)
+        }
+      }
+    }
+    expect(bad).toEqual([])
+  })
+})
+
 describe('no per-pick test names a team for an open week', () => {
   const SKIP = /(sealed|storySeal|generator|sealScan)\.test\.ts$/
   const files = (dir: string): string[] =>

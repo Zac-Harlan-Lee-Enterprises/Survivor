@@ -351,7 +351,13 @@ export const SeasonSnapshotSchema = z
     const weekOfGame = new Map(snap.games.map((g) => [g.id, g.week]))
     snap.picks.forEach((p, i) => {
       const w = weekOfGame.get(p.gameId)
-      if (w !== undefined && w !== p.week) {
+      if (w === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['picks', i, 'gameId'],
+          message: `pick ${p.id} points at a game that is not in the schedule`,
+        })
+      } else if (w !== p.week) {
         ctx.addIssue({
           code: 'custom',
           path: ['picks', i, 'week'],

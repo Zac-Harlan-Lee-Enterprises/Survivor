@@ -76,6 +76,9 @@ function run(script: string, now: string, pending?: object) {
 
 const BEFORE = '2026-12-16T00:00:00.000Z'
 const IN_MARGIN = '2026-12-18T01:15:00.000Z' // locked at 01:10, but promotion waits 10 min
+const EDGE_BEFORE = '2026-12-18T01:19:59.999Z' // 10 min minus 1 ms
+const EDGE_EXACT = '2026-12-18T01:20:00.000Z' // exactly 10 min
+const EDGE_AFTER = '2026-12-18T01:20:00.001Z'
 const AFTER = '2026-12-18T01:25:00.000Z'
 const LONG_AFTER = '2026-12-19T00:00:00.000Z'
 
@@ -105,6 +108,44 @@ describe('generate-demo-fixtures', () => {
     const r = run(sealedScript, IN_MARGIN, { 'dominic-green': { '15': team15 } })
     expect(r.status).toBe(0)
     expect(r.fixture?.picks.some((p) => p.week === 15)).toBe(false)
+  })
+
+  it('promotes at exactly 10 minutes, not 1 ms earlier', () => {
+    const pending = { 'dominic-green': { '15': team15 } }
+    expect(run(sealedScript, EDGE_BEFORE, pending).fixture?.picks.some((p) => p.week === 15)).toBe(
+      false,
+    )
+    expect(run(sealedScript, EDGE_EXACT, pending).fixture?.picks.some((p) => p.week === 15)).toBe(
+      true,
+    )
+    expect(run(sealedScript, EDGE_AFTER, pending).fixture?.picks.some((p) => p.week === 15)).toBe(
+      true,
+    )
+  })
+
+  it('refuses FIXTURE_NOW and FIXTURE_PENDING when the output is the real fixture directory', () => {
+    const real = 'src/data/demo/fixtures/demo-season.json'
+    const before = readFileSync(real, 'utf8')
+    for (const out of [
+      'src/data/demo/fixtures',
+      './src/data/demo/fixtures/',
+      resolve(root, 'src/data/demo/fixtures'),
+    ]) {
+      const r = spawnSync('node', [sealedScript], {
+        cwd: root,
+        env: { ...process.env, FIXTURE_OUT_DIR: out, FIXTURE_NOW: LONG_AFTER },
+        encoding: 'utf8',
+      })
+      expect(r.status).toBe(1)
+      expect(r.stderr).toContain('Refusing FIXTURE_NOW')
+    }
+    const r = spawnSync('node', [sealedScript], {
+      cwd: root,
+      env: { ...process.env, FIXTURE_PENDING: '/tmp/x.json' },
+      encoding: 'utf8',
+    })
+    expect(r.status).toBe(1)
+    expect(readFileSync(real, 'utf8')).toBe(before)
   })
 
   it('promotes the local team once the margin has passed', () => {

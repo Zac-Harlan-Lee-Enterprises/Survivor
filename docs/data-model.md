@@ -18,7 +18,7 @@ Schemas are zod objects in `src/domain/models.ts` and are used by the browser (f
 | `SeasonDecision` | recorded champion(s) for tiebreakers/disputes. |
 | `CommissionerOverride` | before/after + reason for every commissioner change. |
 | `AuditEvent` | append-only log of everything. |
-| `SeasonSnapshot` | the aggregate the engine consumes; `hiddenPicks` stubs replace redacted picks, and in the committed demo fixture they are the sealed state of a pick before its deadline (no team is ever committed or bundled for an unlocked week). |
+| `SeasonSnapshot` | the aggregate the engine consumes; `hiddenPicks` stubs replace redacted picks, and in the committed demo fixture they are the sealed state of a pick before its deadline (no team is ever committed or bundled for an unlocked week). A pick's `gameId` must be a game in the snapshot and its `week` must equal that game's week (schema rule). |
 
 Timestamps are ISO-8601 UTC; rendering uses the viewer's timezone (`src/lib/time.ts`).
 

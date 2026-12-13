@@ -110,6 +110,7 @@ Ports are deliberately unusual (`build/ports.json`: dev 5891, pages 5892, test 5
 | `src/domain/rules/picks.ts` | `validatePick`, `getTeamOptions`, `redactSnapshot`, `deadlinesByWeek`, `isWeekLocked` (the one definition of locked; engine, validatePick, getTeamOptions and isPickVisible still inline the comparison). |
 | `src/domain/rules/sealed.ts` | The seal guard: `findEarlyPicks` (a team-bearing pick whose game is in a week not yet locked), `unlockedWeeks`, `PROMOTE_MARGIN_MS`. Pure; no I/O. |
 | `scripts/check-sealed-picks.ts` | `npm run sealed:check [dir]`, run by every `npm run build*`: fails if the fixture or the build output (`.js`, `.json`, `.html`, `.map`, `.css`; scan in `scripts/sealScan.ts`) holds a pick of an unlocked week. A named dir that is missing fails. |
+| `scripts/sealScan.ts` | `findEarlyPickIdsInText`: the build-output scan (pick ids, and `gameId` values of unlocked weeks, however quoted or escaped). Used by `check-sealed-picks.ts`. |
 | `scripts/story.ts` | The picks as supplied (`STORY`), pure data. `tests/unit/storySeal.test.ts` fails on any team here for an open week. |
 | `src/domain/rules/results.ts` | Idempotent `applyGameResult(s)` with commissioner lock. |
 | `src/domain/models.ts` | Zod schemas = the data model (League, Season, Pick, NFLGame, …). |

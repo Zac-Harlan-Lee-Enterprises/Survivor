@@ -74,6 +74,14 @@ describe('seal guard: clock edges, games and schema', () => {
     expect(findEarlyPicks(snap, before2)).toHaveLength(1)
   })
 
+  it('the schema rejects a pick whose game is not in the schedule', () => {
+    const snap = snapshot()
+    snap.picks[0]!.gameId = 'no-such-game'
+    const parsed = SeasonSnapshotSchema.safeParse(snap)
+    expect(parsed.success).toBe(false)
+    expect(JSON.stringify(parsed.error?.issues)).toContain('not in the schedule')
+  })
+
   it('the schema rejects a pick whose week differs from its game’s week', () => {
     const snap = snapshot()
     snap.picks[0]!.week = 1
