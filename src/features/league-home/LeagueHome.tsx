@@ -37,7 +37,7 @@ import { citationFor } from '@/lib/citations'
 import { formatKickoff } from '@/lib/time'
 import { getConfig } from '@/config/env'
 import { cn } from '@/lib/cn'
-import { deathAct, graveyardPreview, graveyardStage } from '@/lib/graveyard'
+import { deathAct, graveyardStage } from '@/lib/graveyard'
 
 export function LeagueHome() {
   const tz = useLeagueTimeZone()
@@ -51,13 +51,11 @@ export function LeagueHome() {
     (s) => s.status === 'champion' || s.status === 'co-champion',
   )
   const finalists = evaluation.standings.filter((s) => s.status === 'finalist')
-  // Fresh graves are the week's own dead: they name the section "Fresh graves".
-  const { fresh: freshGraves, old: oldGraves } = graveyardPreview(evaluation)
-  const graveyard = [...freshGraves, ...oldGraves]
-  // Only the latest dead get a full funeral: the week's own, or, a week nobody
-  // died, those of the most recent week anyone did (graveyardStage). The rest
-  // are small stones.
-  const { latest: staged, earlier: plain } = graveyardStage(evaluation)
+  // Only the latest dead get a full funeral: the week's own ("Fresh graves"), or,
+  // a week nobody died, those of the most recent week anyone did. The rest are
+  // small stones. One split of the fallen (graveyardStage) drives all of it.
+  const { latest: staged, earlier: plain, fresh } = graveyardStage(evaluation)
+  const fallenCount = staged.length + plain.length
   // The hero reports the LIVE week — next kickoff, deadline, whether picks are
   // open — so it must not follow the week someone is browsing.
   const currentWeekGames = snapshot.games
@@ -355,13 +353,13 @@ export function LeagueHome() {
       </section>
 
       {/* Graveyard: the latest dead get their funeral; the rest are small stones. */}
-      {graveyard.length > 0 && (
+      {fallenCount > 0 && (
         <section aria-labelledby="grave-title">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-x-4">
             <h2 id="grave-title" className="flex items-center gap-2 text-3xl text-ink-50">
               <Skull className="h-6 w-6 text-flag-400" aria-hidden="true" />{' '}
-              {freshGraves.length > 0 ? 'Fresh graves' : 'Survivor graveyard'}{' '}
-              <span className="text-ink-400">({graveyard.length})</span>
+              {fresh ? 'Fresh graves' : 'Survivor graveyard'}{' '}
+              <span className="text-ink-400">({fallenCount})</span>
             </h2>
             <Link
               to="/leaderboard#graveyard"

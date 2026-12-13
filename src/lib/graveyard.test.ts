@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { evaluateSeason } from '@/domain'
 import { kickoffFor, scenario } from '@/domain/testing/scenario'
-import { deathAct, funeralWeek, graveyardPreview, graveyardStage } from './graveyard'
+import { deathAct, funeralWeek, graveyardStage } from './graveyard'
 
 const WEEK5 = ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8']
 const WEEK3 = ['o1', 'o2', 'o3', 'o4', 'o5', 'o6', 'o7']
@@ -36,53 +36,45 @@ function season() {
 }
 const ids = (xs: { playerId: string }[]) => xs.map((s) => s.playerId).sort()
 
-describe('graveyardPreview', () => {
+describe('graveyardStage in a week with deaths: "Fresh graves"', () => {
   it('keeps the week’s dead fresh when next week’s schedule has not loaded', () => {
     // Week 5 is over and week 6 has no games yet: the stage is still week 5's.
     const snap = season()
     const noWeek6 = { ...snap, games: snap.games.filter((g) => g.week !== 6) }
     const e = evaluateSeason(noWeek6, { now: kickoffFor(5, 48) })
     expect(funeralWeek(e)).toBe(5)
-    expect(ids(graveyardPreview(e).fresh)).toEqual(WEEK5)
+    const stage = graveyardStage(e)
+    expect(stage.fresh).toBe(true)
+    expect(ids(stage.latest)).toEqual(WEEK5)
     expect(deathAct(e)).toBe('dance')
   })
 
-  it('puts every one of the week’s dead among the fresh graves, however many', () => {
+  it('stages every one of the week’s dead, however many, and titles them fresh', () => {
     // Tuesday after week 5: its games are done, week 6 is open for picks.
     const e = evaluateSeason(season(), { now: kickoffFor(5, 48) })
     expect(funeralWeek(e)).toBe(5)
-    const { fresh } = graveyardPreview(e)
-    expect(ids(fresh)).toEqual(WEEK5)
-    expect(fresh.length).toBeGreaterThan(6)
+    const { latest, fresh } = graveyardStage(e)
+    expect(fresh).toBe(true)
+    expect(ids(latest)).toEqual(WEEK5)
+    expect(latest.length).toBeGreaterThan(6)
   })
 
-  it('keeps everyone from earlier weeks as an old grave — all of them, never the living', () => {
+  it('keeps everyone from earlier weeks as a small stone — all of them, never the living', () => {
     const e = evaluateSeason(season(), { now: kickoffFor(5, 48) })
-    const { fresh, old } = graveyardPreview(e)
-    expect(ids(old)).toEqual(WEEK3)
-    expect(ids([...fresh, ...old])).not.toContain('alive')
-    expect(ids([...fresh, ...old])).not.toContain('late')
+    const { latest, earlier } = graveyardStage(e)
+    expect(ids(earlier)).toEqual(WEEK3)
+    expect(ids([...latest, ...earlier])).not.toContain('alive')
+    expect(ids([...latest, ...earlier])).not.toContain('late')
   })
 
-  it('once the next week locks, last week’s dead are old graves and the new dead are the fresh ones', () => {
+  it('once the next week locks, last week’s dead are small stones and the new dead are the fresh ones', () => {
     // An hour into week 6: locked, nothing final. `late` never picked, so is out.
     const e = evaluateSeason(season(), { now: kickoffFor(6, 1) })
     expect(funeralWeek(e)).toBe(6)
-    const { fresh, old } = graveyardPreview(e)
-    expect(ids(fresh)).toEqual(['late'])
-    expect(ids(old)).toEqual([...WEEK3, ...WEEK5].sort())
-  })
-
-  it('is empty before anyone has died', () => {
-    const e = evaluateSeason(
-      scenario()
-        .players('alive')
-        .game(1, 'GB', 'CHI', { final: 'GB' })
-        .pick('alive', 1, 'GB')
-        .build(),
-      { now: kickoffFor(1, 48) },
-    )
-    expect(graveyardPreview(e)).toEqual({ fresh: [], old: [] })
+    const { latest, earlier, fresh } = graveyardStage(e)
+    expect(fresh).toBe(true)
+    expect(ids(latest)).toEqual(['late'])
+    expect(ids(earlier)).toEqual([...WEEK3, ...WEEK5].sort())
   })
 })
 
@@ -144,30 +136,20 @@ describe('graveyardStage', () => {
   it('a week nobody died, stages only the latest week’s one dead, not a row filled from older weeks', () => {
     // Tuesday after week 6: nobody died in it; the latest death was week 5.
     const e = evaluateSeason(staggered({ withQ: true }), { now: kickoffFor(6, 48) })
-    expect(graveyardPreview(e).fresh).toEqual([])
-    const { latest, earlier } = graveyardStage(e)
+    const { latest, earlier, fresh } = graveyardStage(e)
+    // Nobody died in the week on stage, so the section is the "Survivor graveyard".
+    expect(fresh).toBe(false)
     expect(ids(latest)).toEqual(['q1'])
     expect(ids(earlier)).toEqual(['n1', 'n2', 'p1', 'p2'])
   })
 
   it('a week nobody died, stages every one of the latest week’s dead when there are several', () => {
     const e = evaluateSeason(staggered({ withQ: false }), { now: kickoffFor(6, 48) })
-    const { latest, earlier } = graveyardStage(e)
+    const { latest, earlier, fresh } = graveyardStage(e)
+    expect(fresh).toBe(false)
     expect(ids(latest)).toEqual(['p1', 'p2'])
     expect(latest.every((s) => s.eliminatedWeek === 4)).toBe(true)
     expect(ids(earlier)).toEqual(['n1', 'n2'])
-  })
-
-  it('a week with fresh graves, stages exactly those, however many', () => {
-    const e = evaluateSeason(season(), { now: kickoffFor(5, 48) })
-    const { latest, earlier } = graveyardStage(e)
-    expect(ids(latest)).toEqual(ids(graveyardPreview(e).fresh))
-    expect(ids(latest)).toEqual(WEEK5)
-    expect(ids(earlier)).toEqual(WEEK3)
-    // An hour into week 6, the one new death is the whole stage.
-    const next = graveyardStage(evaluateSeason(season(), { now: kickoffFor(6, 1) }))
-    expect(ids(next.latest)).toEqual(['late'])
-    expect(ids(next.earlier)).toEqual([...WEEK3, ...WEEK5].sort())
   })
 
   it('keeps the standings order, most recently eliminated first', () => {
@@ -186,6 +168,6 @@ describe('graveyardStage', () => {
         .build(),
       { now: kickoffFor(1, 48) },
     )
-    expect(graveyardStage(e)).toEqual({ latest: [], earlier: [] })
+    expect(graveyardStage(e)).toEqual({ latest: [], earlier: [], fresh: false })
   })
 })

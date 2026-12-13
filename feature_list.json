@@ -548,7 +548,7 @@
   {
     "id": "death-arrives",
     "category": "functional",
-    "description": "When the funerals he waits for are over (this week's dead, or the graveyard's top row when nobody died) and the graves are on screen, Death arrives, playing the pocket-watch film in a week nobody lost a life and the straw-boater dance the week somebody does (deathAct in src/lib/graveyard.ts): the page drains to grey and holds still, rain hangs frozen, and a rendered Death (BibleGame's figure engine via scripts/art/death_scene.py: a black suit, slicked-back hair, a silver-topped cane) walks in from the left on a planted-foot walk, lifting each crow off its stone and frosting it as he passes. He stops, his eyes then his head turn to the viewer, he turns to face them with both hands on the cane, holds the look, then does his act (now the pocket watch: calm and dry: he takes a gold watch from his pocket, studies it, raises only his eyes to you, holds it to his ear and listens, the smallest shake of the head, puts it away and draws himself up), then turns away and walks off the right edge; colour and rain return, the frost stays. Frames are drawn to a canvas from sheets in public/death in step with his route (src/lib/deathFilm.ts). Once per page load; none under reduced motion.",
+    "description": "When the funerals he waits for are over (the graves on stage: this week's dead, or the dead of the most recent week anyone died when nobody died this week) and the graves are on screen, Death arrives, playing the pocket-watch film in a week nobody lost a life and the straw-boater dance the week somebody does (deathAct in src/lib/graveyard.ts): the page drains to grey and holds still, rain hangs frozen, and a rendered Death (BibleGame's figure engine via scripts/art/death_scene.py: a black suit, slicked-back hair, a silver-topped cane) walks in from the left on a planted-foot walk, lifting each crow off its stone and frosting it as he passes. He stops, his eyes then his head turn to the viewer, he turns to face them with both hands on the cane, holds the look, then does his act (now the pocket watch: calm and dry: he takes a gold watch from his pocket, studies it, raises only his eyes to you, holds it to his ear and listens, the smallest shake of the head, puts it away and draws himself up), then turns away and walks off the right edge; colour and rain return, the frost stays. Frames are drawn to a canvas from sheets in public/death in step with his route (src/lib/deathFilm.ts). Once per page load; none under reduced motion.",
     "verification": "npx vitest run src/lib/deathFilm.test.ts src/lib/graveyard.test.ts tests/unit/deathFilm.test.ts && npx playwright test tests/e2e/graveyard.spec.ts -g 'Death arrives|Death checks his watch|reduced motion'",
     "priority": 3,
     "hermetic": true,
@@ -647,7 +647,7 @@
   {
     "id": "at-stake-live",
     "category": "ui",
-    "description": "The league home shows a What's at stake panel while picks are locked and a survivor's game is open, derived only by the rules engine (projectWeek, a hypothetical-snapshot evaluation): per game the state (kickoff, score, final), who rides each side and what a win, loss or tie would mean, the league outcome if the scores hold (games under way) and every ending of up to four open games, with the final-week tiebreak and void, tie, missing and sealed picks handled. The slate marks games a survivor picked (never a sealed pick); the home graveyard is compact (latest row as full funerals, the rest small stones, a count, Pay respects); the leaderboard shows teams left per survivor, expandable. ZT-5.",
+    "description": "The league home shows a What's at stake panel while picks are locked and a survivor's game is open, derived only by the rules engine (projectWeek, a hypothetical-snapshot evaluation): per game the state (kickoff, score, final), who rides each side and what a win, loss or tie would mean, the league outcome if the scores hold (games under way) and every ending of up to four open games, with the final-week tiebreak and void, tie, missing and sealed picks handled. The slate marks games a survivor picked (never a sealed pick); the home graveyard is compact (the latest dead as full funerals, the rest small stones, a count, Pay respects); the leaderboard shows teams left per survivor, expandable. ZT-5.",
     "verification": "npx vitest run src/domain/rules/whatIf.test.ts src/features/league-home/AtStake.test.tsx src/components/GraveMarker.test.tsx && npx playwright test tests/e2e/at-stake.spec.ts tests/e2e/graveyard.spec.ts",
     "priority": 1,
     "hermetic": true,
@@ -659,6 +659,24 @@
     "description": "The published index.html (and 404.html) carries Open Graph + Twitter card tags with an absolute 1200x630 image that names no league member, and robots noindex, nofollow, noimageindex (ZT-6).",
     "verification": "npx vitest run tests/unit/linkPreview.test.ts --reporter=dot",
     "priority": 3,
+    "hermetic": true,
+    "passes": true
+  },
+  {
+    "id": "graveyard-latest-dead-staged",
+    "category": "ui",
+    "description": "The league home graveyard stages only the dead of the most recent week in which anyone was eliminated, every one of them and nobody else, also in a week nobody died; everyone else is a small stone. One split of the fallen (graveyardStage in src/lib/graveyard.ts) drives the stage, the small stones, the count and the heading (Fresh graves when the stage is the week on stage's own dead, Survivor graveyard otherwise). ZT-18.",
+    "verification": "npx vitest run src/lib/graveyard.test.ts && npx playwright test tests/e2e/at-stake.spec.ts tests/e2e/graveyard.spec.ts -g 'graveyard on the league home|becomes a headstone|however many'",
+    "priority": 1,
+    "hermetic": true,
+    "passes": true
+  },
+  {
+    "id": "graveyard-small-graves-faces",
+    "category": "ui",
+    "description": "Every small grave on the league home shows the player's headshot (greyed, through the existing headshot path, default avatar when there is no picture or it fails to load) with a small headstone at its foot, and the full display name, wrapped and never clipped, at desktop and phone widths. ZT-19.",
+    "verification": "npx vitest run src/components/GraveMarker.test.tsx && npx playwright test tests/e2e/at-stake.spec.ts -g 'graveyard on the league home'",
+    "priority": 1,
     "hermetic": true,
     "passes": true
   }
