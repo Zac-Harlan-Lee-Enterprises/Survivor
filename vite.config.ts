@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { fileURLToPath } from 'node:url'
 import { basePathFromRepository, resolveBasePath } from './build/basePath.ts'
 import { githubPagesPlugin } from './build/githubPagesPlugin.ts'
+import { resolveSiteOrigin, siteOriginFromRepository } from './build/linkPreview.ts'
 import ports from './build/ports.json' with { type: 'json' }
 
 // GitHub Pages hosts project sites under /<repo>/ — the base is configurable
@@ -17,12 +18,18 @@ export default defineConfig(({ mode }) => {
   // Public, non-secret: it only builds "view the source" links. CI always sets
   // GITHUB_REPOSITORY, so the published site gets this without configuration.
   const repoUrl =
-    env.VITE_REPO_URL ?? (env.GITHUB_REPOSITORY ? `https://github.com/${env.GITHUB_REPOSITORY}` : '')
+    env.VITE_REPO_URL ??
+    (env.GITHUB_REPOSITORY ? `https://github.com/${env.GITHUB_REPOSITORY}` : '')
+
+  // Absolute origin for og:url / og:image: explicit VITE_SITE_URL, else the
+  // GitHub Pages origin of GITHUB_REPOSITORY. Unknown locally; tags then omit it.
+  const siteOrigin =
+    resolveSiteOrigin(env.VITE_SITE_URL) || siteOriginFromRepository(env.GITHUB_REPOSITORY)
 
   return {
     base,
     define: { 'import.meta.env.VITE_REPO_URL': JSON.stringify(repoUrl) },
-    plugins: [react(), tailwindcss(), githubPagesPlugin()],
+    plugins: [react(), tailwindcss(), githubPagesPlugin({ siteOrigin })],
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
