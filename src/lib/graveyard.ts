@@ -40,6 +40,26 @@ export function graveyardPreview(evaluation: SeasonEvaluation): {
   }
 }
 
+/**
+ * The graveyard's stage: the dead of the most recent week in which anyone was
+ * eliminated, every one of them and nobody else (the commissioner's decision,
+ * 2026-12-13: a week nobody died, the stage had filled a row of three from older
+ * weeks too). `earlier` is everyone else who has fallen. Both keep the standings'
+ * order, most recently eliminated first. In a week with fresh graves the stage is
+ * exactly those graves, since nobody can be out in a later week than the one on stage.
+ */
+export function graveyardStage(evaluation: SeasonEvaluation): {
+  latest: PlayerStanding[]
+  earlier: PlayerStanding[]
+} {
+  const fallen = evaluation.standings.filter((s) => s.status === 'eliminated')
+  const week = Math.max(...fallen.map((s) => s.eliminatedWeek ?? -Infinity))
+  return {
+    latest: fallen.filter((s) => s.eliminatedWeek === week),
+    earlier: fallen.filter((s) => s.eliminatedWeek !== week),
+  }
+}
+
 /** What Death does when he stops to look at you. */
 export type DeathAct = 'watch' | 'dance'
 
