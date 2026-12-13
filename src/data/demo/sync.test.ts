@@ -34,8 +34,13 @@ function withScores(games: NFLGame[], edits: Record<string, Partial<NFLGame>>): 
   return games.map((g) => (edits[g.id] ? { ...g, ...edits[g.id] } : g))
 }
 
-function harness(games: NFLGame[], snapshot = base(), liveDetail: Record<string, string> = {}) {
-  const store = new DemoStore(snapshot, null)
+function harness(
+  games: NFLGame[],
+  snapshot = base(),
+  liveDetail: Record<string, string> = {},
+  storage: Storage | null = null,
+) {
+  const store = new DemoStore(snapshot, storage)
   const espn: EspnClient = {
     fetchWeek: vi.fn(async () => ({
       seasonYear: SEASON,
@@ -266,5 +271,43 @@ describe('demo live-score sync — league still on a placeholder schedule', () =
     const r = await h.provider.syncResults!(SEASON, WEEK)
     // Everyone riding the Seahawks is reported, not silently dropped.
     expect(r.orphanedPicks.sort()).toEqual(playersOn('SEA').sort())
+  })
+})
+
+describe('demo saved state survives a schedule replace that orphans a pick', () => {
+  function memoryStorage(): Storage {
+    const m = new Map<string, string>()
+    return {
+      get length() {
+        return m.size
+      },
+      clear: () => m.clear(),
+      getItem: (k) => m.get(k) ?? null,
+      key: (i) => [...m.keys()][i] ?? null,
+      removeItem: (k) => void m.delete(k),
+      setItem: (k, v) => void m.set(k, v),
+    }
+  }
+
+  it('reloads the saved state instead of reseeding when a pick keeps a gameId that no longer exists', async () => {
+    const storage = memoryStorage()
+    const partial = realWeek1().filter((g) => g.homeTeamId !== 'SEA' && g.awayTeamId !== 'SEA')
+    const placeholder = base()
+    placeholder.weeks = placeholder.weeks.map((w) =>
+      w.week === WEEK ? { ...w, source: 'synthetic' } : w,
+    )
+    const h = harness(partial, placeholder, {}, storage)
+    const r = await h.provider.syncResults!(SEASON, WEEK)
+    expect(r.orphanedPicks.length).toBeGreaterThan(0)
+
+    // The orphaned pick still names a game the snapshot no longer holds.
+    const snap = h.store.snapshot()
+    const gameIds = new Set(snap.games.map((g) => g.id))
+    expect(snap.picks.some((p) => p.week === WEEK && !gameIds.has(p.gameId))).toBe(true)
+
+    // A fresh load from the same storage keeps the saved state, not a reseed.
+    const reloaded = new DemoStore(base(), storage)
+    expect(reloaded.snapshot().weeks.find((w) => w.week === WEEK)?.source).toBe('provider')
+    expect(reloaded.snapshot().games.filter((g) => g.week === WEEK)).toHaveLength(partial.length)
   })
 })

@@ -348,16 +348,13 @@ export const SeasonSnapshotSchema = z
   .superRefine((snap, ctx) => {
     // A pick belongs to the week of its game. The seal guard keys on the game,
     // so a pick filed under another week is a data error, not a way around it.
+    // A pick whose game is gone (the commissioner's schedule replace keeps those on
+    // purpose) is NOT rejected here: saved demo state must keep loading. The seal
+    // guard (findEarlyPicks) handles unknown games.
     const weekOfGame = new Map(snap.games.map((g) => [g.id, g.week]))
     snap.picks.forEach((p, i) => {
       const w = weekOfGame.get(p.gameId)
-      if (w === undefined) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['picks', i, 'gameId'],
-          message: `pick ${p.id} points at a game that is not in the schedule`,
-        })
-      } else if (w !== p.week) {
+      if (w !== undefined && w !== p.week) {
         ctx.addIssue({
           code: 'custom',
           path: ['picks', i, 'week'],

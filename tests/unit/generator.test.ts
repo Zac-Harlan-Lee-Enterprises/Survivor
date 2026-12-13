@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { build } from 'esbuild'
@@ -139,6 +139,15 @@ describe('generate-demo-fixtures', () => {
       expect(r.status).toBe(1)
       expect(r.stderr).toContain('Refusing FIXTURE_NOW')
     }
+    const link = join(work, 'real-fixtures-link')
+    symlinkSync(resolve(root, 'src/data/demo/fixtures'), link)
+    const viaLink = spawnSync('node', [sealedScript], {
+      cwd: root,
+      env: { ...process.env, FIXTURE_OUT_DIR: link, FIXTURE_NOW: LONG_AFTER },
+      encoding: 'utf8',
+    })
+    expect(viaLink.status).toBe(1)
+    expect(viaLink.stderr).toContain('Refusing FIXTURE_NOW')
     const r = spawnSync('node', [sealedScript], {
       cwd: root,
       env: { ...process.env, FIXTURE_PENDING: '/tmp/x.json' },

@@ -2,12 +2,8 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import {
-  NFL_TEAMS,
-  SeasonSnapshotSchema,
-  canonicalFixtureText,
-  unlockedWeeks,
-} from '../../src/domain'
+import { NFL_TEAMS, SeasonSnapshotSchema, unlockedWeeks } from '../../src/domain'
+import { canonicalFixtureText } from '../../scripts/fixtureText'
 import { STORY, isSealed } from '../../scripts/story'
 
 /**

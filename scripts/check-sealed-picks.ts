@@ -9,11 +9,11 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import {
   SeasonSnapshotSchema,
-  canonicalFixtureText,
   describeEarlyPicks,
   findEarlyPicks,
   unlockedWeeks,
 } from '../src/domain'
+import { canonicalFixtureText } from './fixtureText'
 import { findEarlyPickIdsInText } from './sealScan'
 
 function jsFiles(dir: string): string[] {

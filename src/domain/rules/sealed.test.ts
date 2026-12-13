@@ -74,12 +74,25 @@ describe('seal guard: clock edges, games and schema', () => {
     expect(findEarlyPicks(snap, before2)).toHaveLength(1)
   })
 
-  it('the schema rejects a pick whose game is not in the schedule', () => {
+  it('the schema still accepts a pick whose game is gone (a schedule replace keeps those)', () => {
     const snap = snapshot()
-    snap.picks[0]!.gameId = 'no-such-game'
-    const parsed = SeasonSnapshotSchema.safeParse(snap)
-    expect(parsed.success).toBe(false)
-    expect(JSON.stringify(parsed.error?.issues)).toContain('not in the schedule')
+    snap.picks[0]!.gameId = 'gone'
+    expect(SeasonSnapshotSchema.safeParse(snap).success).toBe(true)
+  })
+
+  it('the guard flags a pick with an unknown game in an open week or an undated week, not a locked one', () => {
+    const open = snapshot()
+    open.picks[0]!.gameId = 'gone' // week 2, open at before2
+    expect(findEarlyPicks(open, before2)).toHaveLength(1)
+
+    const undated = snapshot()
+    undated.picks[0]!.gameId = 'gone'
+    undated.picks[0]!.week = 7 // no game in week 7: nothing says it locked
+    expect(findEarlyPicks(undated, afterLock2)).toHaveLength(1)
+
+    const locked = build().pick('ann', 1, 'GB').build()
+    locked.picks[0]!.gameId = 'gone' // week 1, locked at before2
+    expect(findEarlyPicks(locked, before2)).toEqual([])
   })
 
   it('the schema rejects a pick whose week differs from its game’s week', () => {

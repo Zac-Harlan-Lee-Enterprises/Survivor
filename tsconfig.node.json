@@ -17,6 +17,7 @@
     "src/domain/**/*.ts",
     "scripts/story.ts",
     "scripts/sealScan.ts",
+    "scripts/fixtureText.ts",
     "tests/unit/**/*.ts",
     "tests/architecture/**/*.ts",
     "tests/e2e/**/*.ts"

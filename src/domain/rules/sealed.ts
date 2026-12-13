@@ -1,4 +1,4 @@
-import { SeasonSnapshotSchema, type SeasonSnapshot } from '../models'
+import type { SeasonSnapshot } from '../models'
 import { deadlinesByWeek, isWeekLocked } from './picks'
 
 /**
@@ -37,6 +37,7 @@ export function unlockedWeeks(snapshot: SeasonSnapshot, now: Date): Map<number, 
 /** Every pick that carries a team for a week that is not yet locked. */
 export function findEarlyPicks(snapshot: SeasonSnapshot, now: Date): EarlyPick[] {
   const open = unlockedWeeks(snapshot, now)
+  const dated = deadlinesByWeek(snapshot, now)
   const weekOfGame = new Map(snapshot.games.map((g) => [g.id, g.week]))
   const out: EarlyPick[] = []
   for (const p of snapshot.picks) {
@@ -45,19 +46,14 @@ export function findEarlyPicks(snapshot: SeasonSnapshot, now: Date): EarlyPick[]
     const week = [weekOfGame.get(p.gameId), p.week].find((w) => w !== undefined && open.has(w))
     if (week !== undefined) {
       out.push({ playerId: p.playerId, week, deadlineAt: open.get(week) ?? null })
+    } else if (!weekOfGame.has(p.gameId) && !dated.has(p.week)) {
+      // Its game is unknown and its stated week has no schedule at all: nothing says
+      // it has locked, so it is treated as not locked. (An unknown game in a week
+      // that is dated and locked is fine; an unknown game in an open week is caught above.)
+      out.push({ playerId: p.playerId, week: p.week, deadlineAt: null })
     }
   }
   return out
-}
-
-/**
- * The text the generator writes for a snapshot. The schema is not strict, so
- * parsing drops unknown keys; but the bundler ships the raw file. A fixture
- * whose raw text differs from this carries something the parse hides (an extra
- * key, a field on a stub, a blob), so the guards require equality.
- */
-export function canonicalFixtureText(raw: string): string {
-  return JSON.stringify(SeasonSnapshotSchema.parse(JSON.parse(raw)), null, 2) + '\n'
 }
 
 /** One line per early pick, for the error a guard throws. No team is named. */

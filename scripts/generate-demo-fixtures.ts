@@ -13,7 +13,7 @@
  *
  * Run: npm run fixtures:generate
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { STORY, isSealed } from './story'
 import {
@@ -208,7 +208,15 @@ type Pending = Record<string, Record<string, string>>
 // the real fixture always uses the real clock and the real pending file.
 const realOut = resolve(process.cwd(), 'src/data/demo/fixtures')
 const testOut = process.env.FIXTURE_OUT_DIR
-const writesRealFixture = !testOut || resolve(testOut) === realOut
+// realpath on both, so a symlink to the real directory is the real directory.
+const realPath = (p: string) => {
+  try {
+    return realpathSync(p)
+  } catch {
+    return resolve(p)
+  }
+}
+const writesRealFixture = !testOut || realPath(testOut) === realPath(realOut)
 if (writesRealFixture && (process.env.FIXTURE_NOW || process.env.FIXTURE_PENDING)) {
   console.error(
     'Refusing FIXTURE_NOW / FIXTURE_PENDING while writing the real fixture directory: ' +
