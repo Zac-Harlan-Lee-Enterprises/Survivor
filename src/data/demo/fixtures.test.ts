@@ -148,7 +148,7 @@ describe('demo fixture', () => {
   })
 
   it('records tracy-nelson’s week 14 pick from Teams (CHI)', () => {
-    // Sent as a "Week 14 pick" message with a Bears GIF; the commissioner confirmed it the next morning.
+    // Collected by the commissioner.
     const picks = snapshot.picks.filter((pick) => pick.playerId === 'tracy-nelson' && pick.week === 14)
     expect(picks).toHaveLength(1)
     expect(picks[0]).toMatchObject({
@@ -159,7 +159,7 @@ describe('demo fixture', () => {
   })
 
   it('records dominic-green’s week 14 pick from Teams (DET)', () => {
-    // Sent as a Teams message ("I'm going with Detroit Lions this week"); time is the message's created time.
+    // Collected by the commissioner.
     const picks = snapshot.picks.filter((pick) => pick.playerId === 'dominic-green' && pick.week === 14)
     expect(picks).toHaveLength(1)
     expect(picks[0]).toMatchObject({
@@ -170,7 +170,7 @@ describe('demo fixture', () => {
   })
 
   it('records cindy-mendoza’s week 14 pick from Teams (CHI), sent on time', () => {
-    // Teams message "This week I choose the Chicago Bears", 3:58 PM CT Wed Dec 9; time is the message's created time.
+    // Collected by the commissioner; recorded on time, before the lock.
     const picks = snapshot.picks.filter((pick) => pick.playerId === 'cindy-mendoza' && pick.week === 14)
     expect(picks).toHaveLength(1)
     expect(picks[0]).toMatchObject({
