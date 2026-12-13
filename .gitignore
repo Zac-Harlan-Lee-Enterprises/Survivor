@@ -43,3 +43,6 @@ dist-e2e-readonly
 
 # Agents' git worktrees (other checkouts of this repo)
 .claude/worktrees/
+
+# Pre-deadline picks (teams) held locally until the week locks; never commit.
+data/local/

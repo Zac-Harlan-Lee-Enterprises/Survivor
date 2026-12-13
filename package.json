@@ -9,8 +9,9 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "build:e2e": "vite build --base=/Survivor/ --outDir dist-e2e",
+    "build": "vite build && npm run sealed:check -- dist",
+    "sealed:check": "esbuild scripts/check-sealed-picks.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/check-sealed-picks.mjs --log-level=warning && node node_modules/.tmp/check-sealed-picks.mjs",
+    "build:e2e": "vite build --base=/Survivor/ --outDir dist-e2e && npm run sealed:check -- dist-e2e",
     "preview": "vite preview",
     "serve:pages": "node scripts/serve-static.mjs --dir dist --base /Survivor/ --port 5892",
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.node.json --noEmit && tsc -p backend/tsconfig.json --noEmit",
@@ -34,7 +35,7 @@
     "schedule:fetch": "node scripts/fetch-nfl-schedule.mjs",
     "og:render": "node scripts/render-og-image.mjs",
     "logos:fetch": "node scripts/fetch-team-logos.mjs",
-    "build:e2e:readonly": "vite build --base=/Survivor/ --outDir dist-e2e-readonly"
+    "build:e2e:readonly": "vite build --base=/Survivor/ --outDir dist-e2e-readonly && npm run sealed:check -- dist-e2e-readonly"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.23",

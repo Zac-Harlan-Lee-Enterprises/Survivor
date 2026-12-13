@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SeasonSnapshotSchema, evaluateSeason } from '@/domain'
+import { SeasonSnapshotSchema, describeEarlyPicks, evaluateSeason, findEarlyPicks } from '@/domain'
 import fixture from './fixtures/demo-season.json'
 
 /**
@@ -12,6 +12,11 @@ import fixture from './fixtures/demo-season.json'
 describe('demo fixture', () => {
   const snapshot = SeasonSnapshotSchema.parse(fixture)
   const gamesById = new Map(snapshot.games.map((g) => [g.id, g]))
+
+  it('holds no team for a week whose deadline has not passed (the repo and bundle are public)', () => {
+    const early = findEarlyPicks(snapshot, new Date())
+    expect(early, describeEarlyPicks(early)).toEqual([])
+  })
 
   it('parses as a season snapshot', () => {
     expect(snapshot.profiles).toHaveLength(30)
@@ -149,7 +154,9 @@ describe('demo fixture', () => {
 
   it('records tracy-nelson’s week 14 pick from Teams (CHI)', () => {
     // Collected by the commissioner.
-    const picks = snapshot.picks.filter((pick) => pick.playerId === 'tracy-nelson' && pick.week === 14)
+    const picks = snapshot.picks.filter(
+      (pick) => pick.playerId === 'tracy-nelson' && pick.week === 14,
+    )
     expect(picks).toHaveLength(1)
     expect(picks[0]).toMatchObject({
       teamId: 'CHI',
@@ -160,7 +167,9 @@ describe('demo fixture', () => {
 
   it('records dominic-green’s week 14 pick from Teams (DET)', () => {
     // Collected by the commissioner.
-    const picks = snapshot.picks.filter((pick) => pick.playerId === 'dominic-green' && pick.week === 14)
+    const picks = snapshot.picks.filter(
+      (pick) => pick.playerId === 'dominic-green' && pick.week === 14,
+    )
     expect(picks).toHaveLength(1)
     expect(picks[0]).toMatchObject({
       teamId: 'DET',
@@ -171,7 +180,9 @@ describe('demo fixture', () => {
 
   it('records cindy-mendoza’s week 14 pick from Teams (CHI), sent on time', () => {
     // Collected by the commissioner; recorded on time, before the lock.
-    const picks = snapshot.picks.filter((pick) => pick.playerId === 'cindy-mendoza' && pick.week === 14)
+    const picks = snapshot.picks.filter(
+      (pick) => pick.playerId === 'cindy-mendoza' && pick.week === 14,
+    )
     expect(picks).toHaveLength(1)
     expect(picks[0]).toMatchObject({
       teamId: 'CHI',

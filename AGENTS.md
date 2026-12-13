@@ -142,6 +142,16 @@ Ports are deliberately unusual (`build/ports.json`: dev 5891, pages 5892, test 5
 
 ---
 
+## Recording picks safely (public repo)
+
+The repository and the GitHub Pages bundle are public, and the demo fixture is compiled into that bundle. Picks stay hidden from other players only if no team for an unlocked week exists in anything committed or built.
+
+- **Before the deadline** (5 minutes before the week's first kickoff, from the schedule in the fixture): keep the team only in `data/local/pending-picks.json` (git-ignored) and record `sealed('<receipt>')` in `STORY`. The generator writes the `hiddenPicks` stub (player and week, no team).
+- **After the deadline:** re-run `npm run fixtures:generate` and commit. Sealed picks of locked weeks are promoted from the local file. If a locked week has a stub but no local team, the generator warns and leaves the stub; put the team in `STORY` instead.
+- **Guard:** the generator exits non-zero, `src/data/demo/fixtures.test.ts` fails, and `npm run build` (so CI and the Pages deploy) fails if any pick with a team exists for a week whose deadline has not passed, in the fixture or in the build output (`scripts/check-sealed-picks.ts`, `src/domain/rules/sealed.ts`). The check uses the real clock. It lives in the test step and the build scripts because `.github/` is not agent-editable.
+- **Commit hygiene (pre-deadline commits):** use a neutral subject such as `Record picks received for week N` with no member name and no team, in the body too. Do not name the team or the member in the PR title or description either. Past weeks' picks are public by design and history is not rewritten.
+- **Pick ids:** today an id is `pick-<playerId>-<week>` and a player id is the member's name slug, so ids and the `hiddenPicks` stub carry names. The stub is meant to say who has picked, and ids of past weeks are referenced by tests and data, so they are not renamed. Do not put member names in new identifiers (branch names, file names, test titles for unlocked weeks) beyond that existing player id.
+
 ## 🔧 Environment Variables
 
 All frontend variables are **public** (compiled into the bundle). Values in `.env.local` (gitignored); template in `.env.example`.
@@ -176,7 +186,7 @@ All frontend variables are **public** (compiled into the bundle). Values in `.en
 | Regenerate season / default avatar | `npm run fixtures:generate` · `npm run headshots:generate` |
 | Refresh the real NFL schedule | `npm run schedule:fetch` |
 | Import real player photos from `photos/` | `npm run headshots:import` |
-| Record picks as they arrive | In `STORY`, record each pick with its team and receipt time as it arrives. The app hides other players' picks until the shared deadline and reveals them by itself. |
+| Record picks as they arrive | **Public repo: a team for a week that has not locked must never be committed or bundled** (the bundle and git history are public; redaction in the browser is not a seal). Before the shared deadline: put the team in the git-ignored `data/local/pending-picks.json` (`{"<playerId>": {"<week>": "<TEAM>"}}`) and write `<week>: sealed('<receipt ISO time>')` in `STORY`; `fixtures:generate` emits a `hiddenPicks` stub only. After the deadline: run `npm run fixtures:generate` again; it promotes each sealed pick into the fixture from the local file by itself (or replace `sealed(...)` with the team). See "Recording picks safely" above. |
 | Someone was eliminated: carve their epitaph | Write a one-paragraph recap of their own season (factual, funny, a bit edgy) as their entry in `src/lib/epitaphs.ts`, in the same PR as that week's review, pin that week's finals in `tests/unit/seasonFacts.ts`, and assert each claim in `tests/unit/epitaphFacts.test.ts` |
 | Someone won the league: write their citation and hang their banner | Write a one-paragraph recap of their season (factual, funny, a bit edgy, every claim asserted in a test) as their entry in `src/lib/citations.ts` with `writtenAfterWeek` = the deciding week; when the next season starts, add them to `HALL` in `src/lib/champions.ts` |
 | Spreadsheet import report | `npm run import:report -- data/import/sample-league.csv --out report.md` |

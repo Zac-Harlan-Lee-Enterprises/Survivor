@@ -17,6 +17,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import {
   SeasonSnapshotSchema,
+  deadlinesByWeek,
+  describeEarlyPicks,
+  findEarlyPicks,
   type LeagueMembership,
   type NFLGame,
   type NFLWeek,
@@ -24,7 +27,7 @@ import {
   type PlayerImage,
   type PlayerProfile,
   type SeasonSnapshot,
-} from '../src/domain/models'
+} from '../src/domain'
 
 // ---------------------------------------------------------------------------
 // Deterministic randomness (pick timestamps only — nothing about the schedule
@@ -114,7 +117,18 @@ const PEOPLE: Person[] = [
  * a real answer.
  */
 type Outcome = 'W' | 'L' | 'T' | 'P'
-type StoryEntry = [string, Outcome] | [string, Outcome, string]
+/**
+ * `sealed(receivedAt)`: the player has picked but the team is withheld until
+ * the week's shared deadline. Only the receipt time is committed. The team
+ * lives in the git-ignored data/local/pending-picks.json and is promoted into
+ * the fixture by this generator once the week is locked (see AGENTS.md).
+ */
+type SealedEntry = ['SEALED', string]
+type StoryEntry = [string, Outcome] | [string, Outcome, string] | SealedEntry
+// Unused until a pick arrives before its deadline: write `10: sealed('<receipt ISO time>')`.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const sealed = (receivedAt: string): SealedEntry => ['SEALED', receivedAt]
+const isSealed = (e: StoryEntry): e is SealedEntry => e[0] === 'SEALED'
 type Story = Record<string, Record<number, StoryEntry | null>>
 
 /**
@@ -250,12 +264,55 @@ const profiles: PlayerProfile[] = PEOPLE.map((p) => ({
   imageId: withPhoto.has(p.id) ? `img-${p.id}` : null,
 }))
 
+// ---------------------------------------------------------------------------
+// Seal: no team for a week that has not locked may reach anything committed
+// or bundled. Teams for unlocked weeks live only in data/local/ (git-ignored).
+// ---------------------------------------------------------------------------
+/** { "<playerId>": { "<week>": "<TEAM>" } } — local only, never committed. */
+type Pending = Record<string, Record<string, string>>
+const pendingPath = resolve(process.cwd(), 'data/local/pending-picks.json')
+const pending: Pending = existsSync(pendingPath)
+  ? (JSON.parse(readFileSync(pendingPath, 'utf8')) as Pending)
+  : {}
+const now = new Date()
+
+function assemble(picks: Pick[], hiddenPicks: Array<{ playerId: string; week: number }>) {
+  return SeasonSnapshotSchema.parse(buildSnapshot(picks, hiddenPicks))
+}
+
+// Week deadlines, from the real schedule and the real clock.
+const deadlines = deadlinesByWeek(assemble([], []), now)
+const isLocked = (week: number) => {
+  const d = deadlines.get(week)
+  return d != null && now.getTime() >= new Date(d).getTime()
+}
+
 const picks: Pick[] = []
+const hiddenPicks: Array<{ playerId: string; week: number }> = []
 for (const [playerId, story] of Object.entries(STORY)) {
   for (const [weekStr, entry] of Object.entries(story)) {
     if (!entry) continue
     const week = Number(weekStr)
-    const [teamId, , suppliedAt] = entry
+    const localTeam = pending[playerId]?.[weekStr]
+    let teamId: string
+    let suppliedAt: string | undefined
+    if (isSealed(entry)) {
+      // Promote only once the week has locked; until then the stub is all there is.
+      if (!isLocked(week) || !localTeam) {
+        if (isLocked(week) && !localTeam) {
+          console.warn(
+            `week ${week} is locked but ${playerId} has no team in data/local/pending-picks.json; ` +
+              'leaving the stub. Replace sealed(...) in STORY with the team to record it.',
+          )
+        }
+        hiddenPicks.push({ playerId, week })
+        continue
+      }
+      teamId = localTeam
+      suppliedAt = entry[1]
+    } else {
+      ;[teamId, , suppliedAt] = entry
+    }
     const game = games.find(
       (g) => g.week === week && (g.homeTeamId === teamId || g.awayTeamId === teamId),
     )
@@ -292,50 +349,61 @@ for (const [playerId, story] of Object.entries(STORY)) {
   }
 }
 
-const snapshot: SeasonSnapshot = SeasonSnapshotSchema.parse({
-  league: {
-    id: LEAGUE_ID,
-    name: 'The Sunday Survivors',
-    tagline: 'One pick. Three lives. No mercy.',
-    // Name and tagline are placeholders — rename in Commissioner → Settings.
-    createdAt: CREATED,
-    settings: {
-      defaultLives: 3,
-      tieCountsAsMiss: true,
-      missingPickCountsAsMiss: true,
-      cancelledGamePolicy: 'void',
-      // The league's rule, as it has always been: one winner. If everyone left
-      // goes out in the same week, they all carry on until one survives a week.
-      simultaneousEliminationPolicy: 'play-it-out',
-      hidePicksUntilLocked: true,
-      displayTimeZone: 'America/Chicago',
+function buildSnapshot(picks: Pick[], hiddenPicks: Array<{ playerId: string; week: number }>) {
+  return {
+    league: {
+      id: LEAGUE_ID,
+      name: 'The Sunday Survivors',
+      tagline: 'One pick. Three lives. No mercy.',
+      // Name and tagline are placeholders — rename in Commissioner → Settings.
+      createdAt: CREATED,
+      settings: {
+        defaultLives: 3,
+        tieCountsAsMiss: true,
+        missingPickCountsAsMiss: true,
+        cancelledGamePolicy: 'void',
+        // The league's rule, as it has always been: one winner. If everyone left
+        // goes out in the same week, they all carry on until one survives a week.
+        simultaneousEliminationPolicy: 'play-it-out',
+        hidePicksUntilLocked: true,
+        displayTimeZone: 'America/Chicago',
+      },
+      currentSeasonId: SEASON_ID,
     },
-    currentSeasonId: SEASON_ID,
-  },
-  season: {
-    id: SEASON_ID,
-    leagueId: LEAGUE_ID,
-    year: SEASON_YEAR,
-    label: '2026 Season',
-    startWeek: 1,
-    endWeek: 18,
-    status: 'active',
-    isSynthetic: false,
-    notes:
-      `Real roster, real week 1 picks, and the real NFL schedule (${cached.source}, cached ${cached.fetchedAt}). ` +
-      'Live scores refresh from the same provider in Commissioner → Results; the commissioner can ' +
-      'always enter or correct a result by hand.',
-  },
-  memberships,
-  profiles,
-  images,
-  picks,
-  hiddenPicks: [],
-  games,
-  weeks,
-  gameOverrides: [],
-  decision: null,
-})
+    season: {
+      id: SEASON_ID,
+      leagueId: LEAGUE_ID,
+      year: SEASON_YEAR,
+      label: '2026 Season',
+      startWeek: 1,
+      endWeek: 18,
+      status: 'active',
+      isSynthetic: false,
+      notes:
+        `Real roster, real week 1 picks, and the real NFL schedule (${cached.source}, cached ${cached.fetchedAt}). ` +
+        'Live scores refresh from the same provider in Commissioner → Results; the commissioner can ' +
+        'always enter or correct a result by hand.',
+    },
+    memberships,
+    profiles,
+    images,
+    picks,
+    hiddenPicks,
+    games,
+    weeks,
+    gameOverrides: [],
+    decision: null,
+  }
+}
+
+const snapshot: SeasonSnapshot = assemble(picks, hiddenPicks)
+
+// The guard: fail loudly rather than write a fixture that shows a sealed pick.
+const early = findEarlyPicks(snapshot, now)
+if (early.length > 0) {
+  console.error(`SEAL GUARD: ${describeEarlyPicks(early)}`)
+  process.exit(1)
+}
 
 const out = resolve(process.cwd(), 'src/data/demo/fixtures')
 mkdirSync(out, { recursive: true })

@@ -264,7 +264,10 @@ export function isPickVisible(
 
 /** Server-side redaction: strips picks the viewer must not see yet. */
 /** The shared deadline for each week, derived straight from the schedule. */
-function deadlinesByWeek(snapshot: SeasonSnapshot, now: Date | string): Map<number, string | null> {
+export function deadlinesByWeek(
+  snapshot: SeasonSnapshot,
+  now: Date | string,
+): Map<number, string | null> {
   const lead = snapshot.league.settings.pickLockMinutesBeforeFirstKickoff
   const byWeek = new Map<number, NFLGame[]>()
   // The commissioner's corrections count here as they do in the engine: a

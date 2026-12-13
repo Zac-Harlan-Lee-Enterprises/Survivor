@@ -1,0 +1,53 @@
+/**
+ * Fails loudly if a pick with a team exists, for a week whose deadline has not
+ * passed, in the demo fixture or in the build output. Run by `npm run build`
+ * (so a deploy cannot publish one) and usable alone: `npm run sealed:check`.
+ *
+ *   sealed:check [dir]   dir defaults to dist; a missing dir skips the bundle scan
+ */
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import {
+  SeasonSnapshotSchema,
+  describeEarlyPicks,
+  findEarlyPickIdsInText,
+  findEarlyPicks,
+  unlockedWeeks,
+} from '../src/domain'
+
+function jsFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = join(dir, name)
+    if (statSync(full).isDirectory()) return jsFiles(full)
+    return /\.(m?js|json|html)$/.test(name) ? [full] : []
+  })
+}
+
+const now = new Date()
+const fixturePath = resolve(process.cwd(), 'src/data/demo/fixtures/demo-season.json')
+const snapshot = SeasonSnapshotSchema.parse(JSON.parse(readFileSync(fixturePath, 'utf8')))
+
+const early = findEarlyPicks(snapshot, now)
+if (early.length > 0) {
+  console.error(`SEAL GUARD (fixture): ${describeEarlyPicks(early)}`)
+  process.exit(1)
+}
+
+const dir = resolve(process.cwd(), process.argv[2] ?? 'dist')
+if (existsSync(dir)) {
+  const weeks = [...unlockedWeeks(snapshot, now).keys()]
+  const bad: string[] = []
+  for (const file of jsFiles(dir)) {
+    const hits = findEarlyPickIdsInText(readFileSync(file, 'utf8'), weeks)
+    if (hits.length > 0) bad.push(`${file}: ${hits.length} pick record(s) of an unlocked week`)
+  }
+  if (bad.length > 0) {
+    console.error(`SEAL GUARD (build output):\n${bad.join('\n')}`)
+    process.exit(1)
+  }
+  console.log(
+    `seal guard ok: fixture and ${dir} hold no team for unlocked weeks ${weeks.join(', ') || '(none)'}`,
+  )
+} else {
+  console.log('seal guard ok: fixture clean (no build output to scan)')
+}
