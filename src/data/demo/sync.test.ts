@@ -20,6 +20,11 @@ const SEASON = 2026
 const WEEK = 1
 const OBSERVED = new Date('2026-09-13T21:00:00.000Z')
 const base = () => SeasonSnapshotSchema.parse(fixture)
+/** Who the seed has backing a team in week 1, so no member is named here. */
+const backers = (teamId: string) =>
+  base()
+    .picks.filter((p) => p.week === WEEK && p.teamId === teamId)
+    .map((p) => p.playerId)
 
 /** The real week 1 games the seeded picks depend on. */
 const realWeek1 = () => base().games.filter((g) => g.week === WEEK)
@@ -101,13 +106,15 @@ describe('demo live-score sync — established league (ships with the real sched
       },
     )
 
-    // All three Chargers backers survive; the Lions game is still pending.
+    // Every Chargers backer survives; the Lions game is still pending.
     const ev = evaluateSeason(scored.store.snapshot(), { now: OBSERVED })
-    for (const id of [OWNER, 'nate-adams', 'stacey-markendorff']) {
+    expect(backers('LAC')).toContain(OWNER)
+    for (const id of backers('LAC')) {
       expect(findStanding(ev, id)?.livesRemaining, id).toBe(3)
       expect(findStanding(ev, id)?.currentOutcome, id).toBe('win')
     }
-    expect(findStanding(ev, 'dave-johnson')?.currentOutcome).toBe('pending')
+    for (const id of backers('DET'))
+      expect(findStanding(ev, id)?.currentOutcome, id).toBe('pending')
 
     const second = await scored.provider.syncResults!(SEASON, WEEK)
     expect(second.changed).toBe(0)
@@ -160,10 +167,10 @@ describe('demo live-score sync — established league (ships with the real sched
     const scored = harness(live)
     await scored.provider.syncResults!(SEASON, WEEK)
     const ev = evaluateSeason(scored.store.snapshot(), { now: OBSERVED })
-    // Dale Example and Jem Example both rode the Lions.
-    expect(findStanding(ev, 'dave-johnson')?.livesRemaining).toBe(2)
-    expect(findStanding(ev, 'james-parker')?.livesRemaining).toBe(2)
-    expect(findStanding(ev, 'sheila-acker')?.livesRemaining).toBe(3)
+    // Everyone who rode the Lions loses a life; the Seahawks backers do not.
+    expect(backers('DET').length).toBeGreaterThan(1)
+    for (const id of backers('DET')) expect(findStanding(ev, id)?.livesRemaining, id).toBe(2)
+    for (const id of backers('SEA')) expect(findStanding(ev, id)?.livesRemaining, id).toBe(3)
   })
 
   it('never overwrites a result the commissioner entered by hand', async () => {
@@ -260,7 +267,9 @@ describe('demo live-score sync — league still on a placeholder schedule', () =
     for (const pick of snap.picks.filter((p) => p.week === WEEK)) {
       expect(ids.has(pick.gameId), `${pick.playerId} -> ${pick.gameId}`).toBe(true)
     }
-    expect(snap.picks.find((p) => p.playerId === 'maya-israel')?.gameId).toBe('2026-w01-CLE-at-JAX')
+    for (const id of backers('JAX')) {
+      expect(snap.picks.find((p) => p.playerId === id)?.gameId, id).toBe('2026-w01-CLE-at-JAX')
+    }
   })
 
   it('reports a pick whose team is absent from the provider slate instead of dropping it', async () => {

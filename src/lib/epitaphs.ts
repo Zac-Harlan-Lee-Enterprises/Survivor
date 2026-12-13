@@ -173,9 +173,10 @@ export function epitaphFor(
   playerId: string,
   displayName: string,
   standing: PlayerStanding,
+  table: Record<string, Epitaph> = EPITAPHS,
 ): string | null {
   if (standing.status !== 'eliminated') return null
-  const carved = EPITAPHS[playerId]
+  const carved = table[playerId]
   if (carved && carved.writtenAfterWeek === standing.eliminatedWeek) return carved.recap
   return autoEpitaph(displayName, standing)
 }

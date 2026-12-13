@@ -555,7 +555,7 @@
     "passes": true
   },
   {
-    "id": "week7-drew-vikings",
+    "id": "week7-commissioner-pick-1",
     "category": "data",
     "description": "Drew Example’s commissioner-supplied week 7 pick is Minnesota, facing Indianapolis at home, recorded October 22, 2026.",
     "verification": "npx vitest run src/data/demo/fixtures.test.ts",
@@ -564,7 +564,7 @@
     "passes": true
   },
   {
-    "id": "week7-cora-houston",
+    "id": "week7-commissioner-pick-2",
     "category": "data",
     "description": "Cora Example’s commissioner-supplied week 7 pick is Houston, recorded October 22, 2026.",
     "verification": "npx vitest run src/data/demo/fixtures.test.ts",
@@ -573,7 +573,7 @@
     "passes": true
   },
   {
-    "id": "week7-tess-broncos",
+    "id": "week7-commissioner-pick-3",
     "category": "data",
     "description": "Tess Example’s commissioner-supplied week 7 pick is Denver, recorded October 22, 2026.",
     "verification": "npx vitest run src/data/demo/fixtures.test.ts",
@@ -582,7 +582,7 @@
     "passes": true
   },
   {
-    "id": "week7-mina-texans",
+    "id": "week7-commissioner-pick-4",
     "category": "data",
     "description": "Mina Example’s commissioner-supplied week 7 pick is Houston, recorded October 22, 2026.",
     "verification": "npx vitest run src/data/demo/fixtures.test.ts",
@@ -591,7 +591,7 @@
     "passes": true
   },
   {
-    "id": "week7-dale-jets",
+    "id": "week7-commissioner-pick-5",
     "category": "data",
     "description": "Dale Example’s commissioner-supplied week 7 pick is the New York Jets, recorded October 22, 2026.",
     "verification": "npx vitest run src/data/demo/fixtures.test.ts",
@@ -600,7 +600,7 @@
     "passes": true
   },
   {
-    "id": "week7-sam-texans",
+    "id": "week7-commissioner-pick-6",
     "category": "data",
     "description": "Sam Example’s commissioner-supplied week 7 pick is Houston, recorded October 22, 2026.",
     "verification": "npx vitest run src/data/demo/fixtures.test.ts",
@@ -609,7 +609,7 @@
     "passes": true
   },
   {
-    "id": "week7-max-texans",
+    "id": "week7-commissioner-pick-7",
     "category": "data",
     "description": "Max Example’s commissioner-supplied week 7 pick is Houston, recorded October 22, 2026.",
     "verification": "npx vitest run src/data/demo/fixtures.test.ts",
@@ -618,7 +618,7 @@
     "passes": true
   },
   {
-    "id": "week7-ada-jets",
+    "id": "week7-commissioner-pick-8",
     "category": "data",
     "description": "Ada Example’s commissioner-supplied week 7 pick is the New York Jets, recorded October 22, 2026.",
     "verification": "npx vitest run src/data/demo/fixtures.test.ts",

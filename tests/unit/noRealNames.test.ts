@@ -35,10 +35,8 @@ const ORGANISATION = /zac-harlan-lee-enterprises/gi
  */
 const EXEMPT: Record<string, string> = {
   'src/data/demo/fixtures.test.ts': 'checks the seed itself, row by row',
-  'src/data/demo/sync.test.ts': 'runs a results sync over the seeded picks and asserts their lives',
   'src/lib/citations.test.ts': 'citations.ts greets two members by their ids',
   'src/lib/epitaphs.ts': 'the epitaph table is keyed by seeded player id and written about them',
-  'src/lib/epitaphs.test.ts': 'tests the epitaph table, which is keyed by seeded player id',
   'tests/e2e/commissioner.spec.ts': 'finds roster rows by the name the page prints',
   'tests/e2e/graveyard.spec.ts': 'finds seeded graves by the name the page prints',
   'tests/e2e/helpers.ts': 'the one place the e2e specs name the seeded player and owner',
