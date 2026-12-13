@@ -652,5 +652,14 @@
     "priority": 3,
     "hermetic": true,
     "passes": true
+  },
+  {
+    "id": "picks-sealed-until-deadline",
+    "category": "security",
+    "description": "No pick with a team exists in the committed fixture, STORY or build output for a week whose deadline has not passed; before it, only the hiddenPicks stub is recorded and the generator promotes the team from data/local/pending-picks.json after the lock.",
+    "verification": "npx vitest run src/domain/rules/sealed.test.ts src/data/demo/fixtures.test.ts tests/unit/storySeal.test.ts tests/unit/generator.test.ts tests/unit/sealScan.test.ts --reporter=dot && npm run sealed:check",
+    "priority": 1,
+    "hermetic": true,
+    "passes": true
   }
 ]

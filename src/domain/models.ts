@@ -327,18 +327,37 @@ export type AuditEvent = z.infer<typeof AuditEventSchema>
 // ---------------------------------------------------------------------------
 
 /** Everything the rules engine needs to evaluate one season, fully loaded. */
-export const SeasonSnapshotSchema = z.object({
-  league: LeagueSchema,
-  season: SeasonSchema,
-  memberships: z.array(LeagueMembershipSchema),
-  profiles: z.array(PlayerProfileSchema),
-  images: z.array(PlayerImageSchema).default([]),
-  picks: z.array(PickSchema),
-  games: z.array(NFLGameSchema),
-  weeks: z.array(NFLWeekSchema),
-  gameOverrides: z.array(LeagueGameOverrideSchema).default([]),
-  decision: SeasonDecisionSchema.nullable().default(null),
-  /** Picks that exist but are redacted for this viewer (other players, not yet kicked off). */
-  hiddenPicks: z.array(z.object({ playerId: IdSchema, week: WeekNumberSchema })).default([]),
-})
+export const SeasonSnapshotSchema = z
+  .object({
+    league: LeagueSchema,
+    season: SeasonSchema,
+    memberships: z.array(LeagueMembershipSchema),
+    profiles: z.array(PlayerProfileSchema),
+    images: z.array(PlayerImageSchema).default([]),
+    picks: z.array(PickSchema),
+    games: z.array(NFLGameSchema),
+    weeks: z.array(NFLWeekSchema),
+    gameOverrides: z.array(LeagueGameOverrideSchema).default([]),
+    decision: SeasonDecisionSchema.nullable().default(null),
+    /**
+   * Picks that exist but are not shown: redacted for this viewer, and, in the committed
+   * demo fixture, sealed until the week's deadline (the team is added after it).
+   */
+    hiddenPicks: z.array(z.object({ playerId: IdSchema, week: WeekNumberSchema })).default([]),
+  })
+  .superRefine((snap, ctx) => {
+    // A pick belongs to the week of its game. The seal guard keys on the game,
+    // so a pick filed under another week is a data error, not a way around it.
+    const weekOfGame = new Map(snap.games.map((g) => [g.id, g.week]))
+    snap.picks.forEach((p, i) => {
+      const w = weekOfGame.get(p.gameId)
+      if (w !== undefined && w !== p.week) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['picks', i, 'week'],
+          message: `pick ${p.id} is for week ${p.week} but its game is in week ${w}`,
+        })
+      }
+    })
+  })
 export type SeasonSnapshot = z.infer<typeof SeasonSnapshotSchema>

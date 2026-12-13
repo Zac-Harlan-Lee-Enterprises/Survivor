@@ -1,5 +1,5 @@
 import type { SeasonSnapshot } from '../models'
-import { deadlinesByWeek } from './picks'
+import { deadlinesByWeek, isWeekLocked } from './picks'
 
 /**
  * The seal guard. The repository is public and the demo fixture is compiled
@@ -11,19 +11,25 @@ import { deadlinesByWeek } from './picks'
  * Pure: the caller supplies `now`.
  */
 
+/**
+ * The generator promotes a sealed pick into the fixture only this long after
+ * the deadline, so a developer clock running a little fast cannot publish a
+ * team early. A rule on top of isWeekLocked, not a second definition of it.
+ */
+export const PROMOTE_MARGIN_MS = 10 * 60_000
+
 export interface EarlyPick {
   playerId: string
   week: number
-  deadlineAt: string
+  /** null: the week has no deadline, which counts as not locked. */
+  deadlineAt: string | null
 }
 
-/** Weeks whose shared deadline has not passed at `now`, with that deadline. */
-export function unlockedWeeks(snapshot: SeasonSnapshot, now: Date): Map<number, string> {
-  const out = new Map<number, string>()
+/** Weeks that are not locked at `now`, with their deadline (null: none, so sealed). */
+export function unlockedWeeks(snapshot: SeasonSnapshot, now: Date): Map<number, string | null> {
+  const out = new Map<number, string | null>()
   for (const [week, deadlineAt] of deadlinesByWeek(snapshot, now)) {
-    if (deadlineAt != null && now.getTime() < new Date(deadlineAt).getTime()) {
-      out.set(week, deadlineAt)
-    }
+    if (!isWeekLocked(deadlineAt, now)) out.set(week, deadlineAt)
   }
   return out
 }
@@ -31,30 +37,26 @@ export function unlockedWeeks(snapshot: SeasonSnapshot, now: Date): Map<number, 
 /** Every pick that carries a team for a week that is not yet locked. */
 export function findEarlyPicks(snapshot: SeasonSnapshot, now: Date): EarlyPick[] {
   const open = unlockedWeeks(snapshot, now)
-  return snapshot.picks
-    .filter((p) => open.has(p.week))
-    .map((p) => ({ playerId: p.playerId, week: p.week, deadlineAt: open.get(p.week) as string }))
+  const weekOfGame = new Map(snapshot.games.map((g) => [g.id, g.week]))
+  const out: EarlyPick[] = []
+  for (const p of snapshot.picks) {
+    // Judge by the game the pick points at as well as by its stated week, so a
+    // mislabelled week or an odd id cannot hide a team for an unlocked game.
+    const week = [weekOfGame.get(p.gameId), p.week].find((w) => w !== undefined && open.has(w))
+    if (week !== undefined) {
+      out.push({ playerId: p.playerId, week, deadlineAt: open.get(week) ?? null })
+    }
+  }
+  return out
 }
 
 /** One line per early pick, for the error a guard throws. No team is named. */
 export function describeEarlyPicks(early: EarlyPick[]): string {
   return (
     `${early.length} pick(s) carry a team before their week's deadline: ` +
-    early.map((e) => `${e.playerId} week ${e.week} (locks ${e.deadlineAt})`).join('; ') +
+    early
+      .map((e) => `${e.playerId} week ${e.week} (locks ${e.deadlineAt ?? 'no deadline yet'})`)
+      .join('; ') +
     '. Record it as sealed(receipt) and keep the team in data/local/pending-picks.json (see AGENTS.md).'
   )
-}
-
-/**
- * Looks for pick records of unlocked weeks in built JavaScript. A pick id has
- * the form `pick-<player>-<week>`, so any such id ending in an unlocked week
- * means a team-bearing pick reached the bundle.
- */
-export function findEarlyPickIdsInText(text: string, weeks: Iterable<number>): string[] {
-  const hits: string[] = []
-  for (const week of weeks) {
-    const re = new RegExp(`pick-[a-z0-9-]*-${week}(?=["'\`])`, 'g')
-    for (const m of text.matchAll(re)) hits.push(m[0])
-  }
-  return hits
 }

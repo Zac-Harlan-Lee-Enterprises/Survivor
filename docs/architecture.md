@@ -38,7 +38,7 @@ backend/src/routes  →  backend/src/lib  →  domain
 
 1. `LeagueProvider` loads the league and the viewer-specific season snapshot (`getSeasonSnapshot` — redacted server-side/demo-side).
 2. `useEvaluation` runs `evaluateSeason(snapshot, { now })` (re-runs every 30 s or when the demo clock moves).
-3. Pages render from `evaluation.standings`, `evaluation.weeks`, and `snapshot.hiddenPicks` (locked-but-hidden picks).
+3. Pages render from `evaluation.standings`, `evaluation.weeks`, and `snapshot.hiddenPicks` (locked-but-hidden picks; in the published demo it is also the committed sealed state of a pick whose week has not locked, with no team in the repo or bundle, see AGENTS.md "Recording picks safely").
 4. Mutations go through the `Services` interfaces; TanStack Query invalidates the snapshot so everything recomputes.
 
 ## Explicitly handled situations

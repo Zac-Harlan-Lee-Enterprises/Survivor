@@ -262,6 +262,16 @@ export function isPickVisible(
   return hasKickedOff(game, now)
 }
 
+/**
+ * The one definition of "locked": the week's shared deadline has been reached.
+ * No deadline (an unknown or cancelled week) is NOT locked, so it stays sealed.
+ * Other call sites (engine, validatePick, getTeamOptions, isPickVisible) still
+ * inline the same comparison and may be moved onto this later.
+ */
+export function isWeekLocked(deadlineAt: string | null | undefined, now: Date | string): boolean {
+  return deadlineAt != null && toDate(now).getTime() >= toDate(deadlineAt).getTime()
+}
+
 /** Server-side redaction: strips picks the viewer must not see yet. */
 /** The shared deadline for each week, derived straight from the schedule. */
 export function deadlinesByWeek(

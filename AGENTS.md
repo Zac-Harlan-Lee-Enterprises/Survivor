@@ -107,7 +107,10 @@ Ports are deliberately unusual (`build/ports.json`: dev 5891, pages 5892, test 5
 | `feature_list.json` | Feature registry / work queue with executable verifications. |
 | `claude-progress.txt` | Session-to-session handoff log. |
 | `src/domain/rules/engine.ts` | The survivor rules engine — `evaluateSeason(snapshot, { now })`. |
-| `src/domain/rules/picks.ts` | `validatePick`, `getTeamOptions`, `redactSnapshot`. |
+| `src/domain/rules/picks.ts` | `validatePick`, `getTeamOptions`, `redactSnapshot`, `deadlinesByWeek`, `isWeekLocked` (the one definition of locked; engine, validatePick, getTeamOptions and isPickVisible still inline the comparison). |
+| `src/domain/rules/sealed.ts` | The seal guard: `findEarlyPicks` (a team-bearing pick whose game is in a week not yet locked), `unlockedWeeks`, `PROMOTE_MARGIN_MS`. Pure; no I/O. |
+| `scripts/check-sealed-picks.ts` | `npm run sealed:check [dir]`, run by every `npm run build*`: fails if the fixture or the build output (`.js`, `.json`, `.html`, `.map`, `.css`; scan in `scripts/sealScan.ts`) holds a pick of an unlocked week. A named dir that is missing fails. |
+| `scripts/story.ts` | The picks as supplied (`STORY`), pure data. `tests/unit/storySeal.test.ts` fails on any team here for an open week. |
 | `src/domain/rules/results.ts` | Idempotent `applyGameResult(s)` with commissioner lock. |
 | `src/domain/models.ts` | Zod schemas = the data model (League, Season, Pick, NFLGame, …). |
 | `src/domain/import/importGrid.ts` | Spreadsheet (players × weeks CSV) import + report. |
@@ -122,7 +125,7 @@ Ports are deliberately unusual (`build/ports.json`: dev 5891, pages 5892, test 5
 | `src/domain/rules/live.ts` | `weekIsLive` (poll on kickoff times, never on stored status) and `changedScores`. |
 | `src/lib/markdown.ts` | Small Markdown subset the rules page renders; `extractMarkedRegion` picks the player-facing slice. |
 | `src/features/commissioner/*` | Players/headshots, picks, results, settings, import, audit. |
-| `scripts/generate-demo-fixtures.ts` | Seeds the league: real roster, week 1 picks, real cached schedule, no results. `npm run fixtures:generate`. |
+| `scripts/generate-demo-fixtures.ts` | Seeds the league: real roster, week 1 picks, real cached schedule, no results. `npm run fixtures:generate`. Seals picks: a `sealed(...)` entry becomes a `hiddenPicks` stub until 10 minutes after the week's deadline, then is promoted from the git-ignored `data/local/pending-picks.json`; exits non-zero if a team for an open week is present or a locked week has no local team. |
 | `scripts/fetch-nfl-schedule.mjs` | Caches the real NFL schedule from ESPN. `npm run schedule:fetch`. |
 | `scripts/import-headshots.mjs` | Turns `photos/` into cropped headshot variants. `npm run headshots:import`. |
 | `src/components/crowning.ts` | The champion's celebration, played by `useConfetti` once the winner is on screen: light, a gold ring, a laurel of every team they picked (`wreathSpots`), gold leaf, then the finale: confetti, camera flashes and gold fireworks (`finale.ts`), to a looping fanfare (`music.ts`) with a sound switch. |
@@ -148,7 +151,9 @@ The repository and the GitHub Pages bundle are public, and the demo fixture is c
 
 - **Before the deadline** (5 minutes before the week's first kickoff, from the schedule in the fixture): keep the team only in `data/local/pending-picks.json` (git-ignored) and record `sealed('<receipt>')` in `STORY`. The generator writes the `hiddenPicks` stub (player and week, no team).
 - **After the deadline:** re-run `npm run fixtures:generate` and commit. Sealed picks of locked weeks are promoted from the local file. If a locked week has a stub but no local team, the generator warns and leaves the stub; put the team in `STORY` instead.
-- **Guard:** the generator exits non-zero, `src/data/demo/fixtures.test.ts` fails, and `npm run build` (so CI and the Pages deploy) fails if any pick with a team exists for a week whose deadline has not passed, in the fixture or in the build output (`scripts/check-sealed-picks.ts`, `src/domain/rules/sealed.ts`). The check uses the real clock. It lives in the test step and the build scripts because `.github/` is not agent-editable.
+- **Before every pick commit run** `npm run fixtures:generate && npm test` (generator, `STORY` seal test, fixture test, scan tests). The receipt time in `sealed('<receipt>')` is public by design.
+- **Guard:** the generator exits non-zero; `src/data/demo/fixtures.test.ts`, `tests/unit/storySeal.test.ts` (reads `STORY`, flags per-pick tests that name a team for an open week, and fails if git tracks anything under `data/local/` or named `pending-picks*`) and the scan tests fail; and `npm run build` (so CI and the Pages deploy) fails, if a pick with a team exists for a game in a week that is not yet locked, in the fixture or in the build output. A week with no deadline counts as not locked. It judges by the pick's game, not its id or stated week, and the schema requires a pick's week to equal its game's week. It lives in the test step and the build scripts because `.github/` is not agent-editable.
+- **Limits:** the clock is the machine's. A developer clock running ahead would promote early and the local guard would agree (the generator waits 10 minutes past the deadline to absorb small drift). Teams written as prose in `claude-progress.txt`, `feature_list.json`, docs, test titles or commit messages are not scanned: do not write them there. Wiring `sealed:check` and the seal tests into `scripts/hooks/pre-commit` needs a human (that directory is not agent-editable); until then run the command above before committing.
 - **Commit hygiene (pre-deadline commits):** use a neutral subject such as `Record picks received for week N` with no member name and no team, in the body too. Do not name the team or the member in the PR title or description either. Past weeks' picks are public by design and history is not rewritten.
 - **Pick ids:** today an id is `pick-<playerId>-<week>` and a player id is the member's name slug, so ids and the `hiddenPicks` stub carry names. The stub is meant to say who has picked, and ids of past weeks are referenced by tests and data, so they are not renamed. Do not put member names in new identifiers (branch names, file names, test titles for unlocked weeks) beyond that existing player id.
 

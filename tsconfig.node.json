@@ -14,8 +14,9 @@
     "eslint.config.js",
     "knip.json",
     "build/**/*.ts",
-    "src/domain/teams.ts",
-    "src/domain/models.ts",
+    "src/domain/**/*.ts",
+    "scripts/story.ts",
+    "scripts/sealScan.ts",
     "tests/unit/**/*.ts",
     "tests/architecture/**/*.ts",
     "tests/e2e/**/*.ts"

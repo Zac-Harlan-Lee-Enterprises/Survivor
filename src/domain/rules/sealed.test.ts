@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { SeasonSnapshotSchema } from '../models'
 import { scenario, kickoffFor } from '../testing/scenario'
-import { describeEarlyPicks, findEarlyPickIdsInText, findEarlyPicks, unlockedWeeks } from './sealed'
+import { isWeekLocked } from './picks'
+import { describeEarlyPicks, findEarlyPicks, unlockedWeeks } from './sealed'
 
 const build = () =>
   scenario()
@@ -42,11 +44,42 @@ describe('seal guard', () => {
     const snap = build().build()
     expect([...unlockedWeeks(snap, before2).keys()]).toEqual([2])
   })
+})
 
-  it('FAILS a build output that holds a pick record of an unlocked week', () => {
-    const bundle = 'x={id:"pick-ann-1",week:1},y={id:"pick-some-player-15",week:15}'
-    expect(findEarlyPickIdsInText(bundle, [15])).toEqual(['pick-some-player-15'])
-    expect(findEarlyPickIdsInText(bundle, [1])).toEqual(['pick-ann-1'])
-    expect(findEarlyPickIdsInText(bundle, [5])).toEqual([])
+describe('seal guard: clock edges, games and schema', () => {
+  const snapshot = () => build().pick('bob', 2, 'KC').build()
+  const deadline2 = new Date(kickoffFor(2, 0)).getTime() - 5 * 60_000 // default 5 min lead
+
+  it('now == the deadline is locked; one millisecond before is not', () => {
+    expect(findEarlyPicks(snapshot(), new Date(deadline2))).toEqual([])
+    expect(findEarlyPicks(snapshot(), new Date(deadline2 - 1))).toHaveLength(1)
+    expect(isWeekLocked(new Date(deadline2).toISOString(), new Date(deadline2))).toBe(true)
+    expect(isWeekLocked(new Date(deadline2).toISOString(), new Date(deadline2 - 1))).toBe(false)
+  })
+
+  it('a week with no deadline is NOT locked (fail closed)', () => {
+    expect(isWeekLocked(null, new Date('2099-01-01'))).toBe(false)
+    const snap = build().pick('bob', 2, 'KC').build()
+    for (const g of snap.games) if (g.week === 2) g.status = 'cancelled'
+    // Every game cancelled: no live deadline, so the pick is still flagged, any time.
+    expect(findEarlyPicks(snap, new Date('2099-01-01'))).toHaveLength(1)
+    expect(unlockedWeeks(snap, new Date('2099-01-01')).get(2)).toBeNull()
+  })
+
+  it('judges by the game, not by the pick’s stated week or id', () => {
+    const snap = snapshot()
+    const pick = snap.picks[0]!
+    pick.week = 1 // mislabelled: its game is in week 2
+    pick.id = 'whatever'
+    expect(findEarlyPicks(snap, before2)).toHaveLength(1)
+  })
+
+  it('the schema rejects a pick whose week differs from its game’s week', () => {
+    const snap = snapshot()
+    snap.picks[0]!.week = 1
+    const parsed = SeasonSnapshotSchema.safeParse(snap)
+    expect(parsed.success).toBe(false)
+    expect(JSON.stringify(parsed.error?.issues)).toContain('its game is in week 2')
+    expect(SeasonSnapshotSchema.safeParse(snapshot()).success).toBe(true)
   })
 })

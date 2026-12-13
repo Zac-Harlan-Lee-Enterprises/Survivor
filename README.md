@@ -39,7 +39,7 @@ Running locally gives you the full commissioner experience: sign in as any leagu
 
 Headshots come from your own photos: drop one image per player into `photos/` (named after them) and run `npm run headshots:import`.
 
-Useful scripts (`npm run …`): `dev`, `build`, `lint`, `typecheck`, `test`, `test:e2e`, `validate` (all of CI), `fixtures:generate`, `import:report`, `api:build`, `knip`.
+Useful scripts (`npm run …`): `dev`, `build`, `lint`, `typecheck`, `test`, `test:e2e`, `validate` (all of CI), `fixtures:generate`, `sealed:check`, `import:report`, `api:build`, `knip`.
 
 ## Deploying the frontend to GitHub Pages
 

@@ -10,16 +10,16 @@ import { join, resolve } from 'node:path'
 import {
   SeasonSnapshotSchema,
   describeEarlyPicks,
-  findEarlyPickIdsInText,
   findEarlyPicks,
   unlockedWeeks,
 } from '../src/domain'
+import { findEarlyPickIdsInText } from './sealScan'
 
 function jsFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const full = join(dir, name)
     if (statSync(full).isDirectory()) return jsFiles(full)
-    return /\.(m?js|json|html)$/.test(name) ? [full] : []
+    return /\.(m?js|json|html|map|css)$/.test(name) ? [full] : []
   })
 }
 
@@ -33,7 +33,14 @@ if (early.length > 0) {
   process.exit(1)
 }
 
-const dir = resolve(process.cwd(), process.argv[2] ?? 'dist')
+const arg = process.argv[2]
+const dir = resolve(process.cwd(), arg ?? 'dist')
+if (arg !== undefined && !existsSync(dir)) {
+  console.error(
+    `SEAL GUARD: build output ${dir} does not exist, so it cannot be scanned. Build first.`,
+  )
+  process.exit(1)
+}
 if (existsSync(dir)) {
   const weeks = [...unlockedWeeks(snapshot, now).keys()]
   const bad: string[] = []

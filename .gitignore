@@ -46,3 +46,5 @@ dist-e2e-readonly
 
 # Pre-deadline picks (teams) held locally until the week locks; never commit.
 data/local/
+pending-picks*
+**/pending-picks*
