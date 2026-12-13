@@ -89,12 +89,19 @@ const lineOf = (text: string, at: number) => text.slice(0, at).split('\n').lengt
 
 describe('no source text pairs an open week with a team', () => {
   // whatIf.test.ts builds synthetic scenarios (made-up players and weeks 17/18), never the real fixture.
-  const SKIP = /(sealed|storySeal|generator|sealScan|whatIf)\.test\.ts$/
+  // Exact paths, not file names: each is a test that plants or builds synthetic data.
+  const SKIP = new Set([
+    'src/domain/rules/sealed.test.ts',
+    'src/domain/rules/whatIf.test.ts',
+    'tests/unit/storySeal.test.ts',
+    'tests/unit/generator.test.ts',
+    'tests/unit/sealScan.test.ts',
+  ])
   const files = (dir: string): string[] =>
     readdirSync(dir).flatMap((n) => {
       const f = join(dir, n)
       if (statSync(f).isDirectory()) return n === 'fixtures' ? [] : files(f)
-      return /\.test\.tsx?$/.test(n) && !SKIP.test(n) ? [f] : []
+      return /\.test\.tsx?$/.test(n) && !SKIP.has(f) ? [f] : []
     })
   it('no test pairs an open week with a team id, a game id or a team name', () => {
     const bad: string[] = []
