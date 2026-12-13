@@ -34,6 +34,8 @@ backend/src/routes  →  backend/src/lib  →  domain
 | **Demo clock pinned** | The season always opens in the same state (week 1 open, every pick in, nothing kicked off) for screenshots and tests; the commissioner can move it forward. |
 | **Synthetic schedule, flagged; real roster** | The roster and week 1 picks are real. Schedules and results are never fabricated: the matchups are placeholders (`isSynthetic: true`, banner in the UI) and no result is seeded at all. |
 
+**What's at stake.** While picks are locked and a survivor's game is open, the league home shows `projectWeek(snapshot, { now })` (`src/domain/rules/whatIf.ts`): per game, who rides each side and what a win, loss or tie would mean for them; the league outcome if the scores hold (games under way only); and every home/away ending of up to four open games. A game under way is treated as if it ended now (the leader wins, level is a tie, which costs a life under `tieCountsAsMiss`); a game that has not started has no score, so it has scenarios only. It is the engine evaluated on a hypothetical copy of the snapshot, never a second rules implementation. Sealed picks are never read.
+
 ## Data flow
 
 1. `LeagueProvider` loads the league and the viewer-specific season snapshot (`getSeasonSnapshot` — redacted server-side/demo-side).

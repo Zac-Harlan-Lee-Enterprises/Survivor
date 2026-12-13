@@ -82,3 +82,7 @@ A recorded `SeasonDecision` overrides every policy.
 ## Determinism
 
 `evaluateSeason` has no clock or randomness of its own: `now` is an argument. The same snapshot + `now` always produces the same evaluation (tested).
+
+## What-if from provisional scores (engine notes)
+
+`projectWeek` (`src/domain/rules/whatIf.ts`) answers "what would the current scores mean". It evaluates a copy of the snapshot in which open games have been given a result, so every rule above applies unchanged. Provisional results: a game under way ends as it stands (the leader wins; level is a tie); a game that has not started has no score and is only ever a scenario. A cancelled game is void and not open; a postponed game blocks league-level scenarios. A sealed pick is never read, and blocks league-level scenarios. A missing pick has already cost its life. A scenario's score is kept only if it agrees with the result given, so a margin is never invented; the final-week tiebreak reports `margin-pending` when the margin is not yet known.
