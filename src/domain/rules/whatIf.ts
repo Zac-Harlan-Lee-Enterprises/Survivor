@@ -229,7 +229,13 @@ function scenarioFrom(
     if (step === 'lives' || step === 'commissioner-decision') tiebreak = step
     else {
       const byId = new Map(games.map((g) => [g.id, g]))
-      const known = candidates.every((id) => {
+      // A margin step is only reached by the candidates level on lives; one with
+      // fewer lives has already lost on lives and is neither level nor undecided.
+      const livesOf = (id: string) =>
+        ev.standings.find((s) => s.playerId === id)?.livesRemaining ?? 0
+      const best = Math.max(...candidates.map(livesOf))
+      const level = candidates.filter((id) => livesOf(id) === best)
+      const known = level.every((id) => {
         const pick = ev.standings
           .find((s) => s.playerId === id)
           ?.history.find((x) => x.week === week)?.pick
@@ -238,8 +244,8 @@ function scenarioFrom(
       })
       tiebreak = known ? step : 'margin-pending'
       // The engine counts a missing score as a margin of 0 and may name a winner on
-      // it. That winner is not real: report the candidates as undecided.
-      if (!known) undecidedIds = [...candidates]
+      // it. That winner is not real: report those level on lives as undecided.
+      if (!known) undecidedIds = level
     }
   }
 

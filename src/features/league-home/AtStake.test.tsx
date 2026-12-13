@@ -296,4 +296,34 @@ describe('AtStake', () => {
       screen.getByText(/Some picks are not visible yet, so the ways the league could end/),
     ).toBeInTheDocument()
   })
+
+  it('does not call a player with fewer lives level', () => {
+    const snap = scenario()
+      .weeks(17, 18)
+      .withSettings({ simultaneousEliminationPolicy: 'play-it-out' })
+      .player('ann')
+      .player('bob', { livesOverride: 2 })
+      .player('cat')
+      .game(17, 'GB', 'CHI', { final: 'GB', score: [20, 10] })
+      .game(17, 'DEN', 'KC', { final: 'DEN', score: [16, 10] })
+      .game(17, 'MIA', 'NYJ', { final: 'MIA', score: [13, 10] })
+      .game(18, 'DAL', 'PHI')
+      .game(18, 'NE', 'NYJ')
+      .game(18, 'SEA', 'SF')
+      .pick('ann', 17, 'GB')
+      .pick('bob', 17, 'DEN')
+      .pick('cat', 17, 'MIA')
+      .pick('ann', 18, 'DAL')
+      .pick('bob', 18, 'NE')
+      .pick('cat', 18, 'SEA')
+      .build()
+    const now = new Date(new Date(kickoffFor(18)).getTime() - 2 * 60_000)
+    wrap(<AtStake projection={projectWeek(snap, { now })} profileOf={profileOf} tz="UTC" />)
+    const text = screen.getByTestId('scenarios').textContent ?? ''
+    expect(text).toContain('Ann, Cat are level on lives, and who wins is not known yet.')
+    // Where Bob stays a life behind, he is not named as level.
+    const first = within(screen.getByTestId('scenarios')).getAllByRole('listitem')[0]!
+    expect(first.textContent).toContain('Ann, Cat are level')
+    expect(first.textContent).not.toContain('Bob')
+  })
 })
