@@ -208,12 +208,15 @@ type Pending = Record<string, Record<string, string>>
 // the real fixture always uses the real clock and the real pending file.
 const realOut = resolve(process.cwd(), 'src/data/demo/fixtures')
 const testOut = process.env.FIXTURE_OUT_DIR
-// realpath on both, so a symlink to the real directory is the real directory.
+// Compare real, case-folded paths of both: a symlink, or a case variant on a
+// case-insensitive disk (FIXTURES, Src/...), is still the real directory. The output
+// directory is created first so that it has a real path to resolve.
+if (testOut) mkdirSync(resolve(testOut), { recursive: true })
 const realPath = (p: string) => {
   try {
-    return realpathSync(p)
+    return realpathSync.native(p).toLowerCase()
   } catch {
-    return resolve(p)
+    return resolve(p).toLowerCase()
   }
 }
 const writesRealFixture = !testOut || realPath(testOut) === realPath(realOut)

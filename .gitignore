@@ -49,4 +49,8 @@ data/local/
 [Pp]ending[-_]picks*
 **/[Pp]ending[-_]picks*
 data/pending.json
+pending picks*
+**/pending picks*
+.pending-picks*
+**/.pending-picks*
 **/picks-week*.json

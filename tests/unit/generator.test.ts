@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { build } from 'esbuild'
@@ -148,6 +156,23 @@ describe('generate-demo-fixtures', () => {
     })
     expect(viaLink.status).toBe(1)
     expect(viaLink.stderr).toContain('Refusing FIXTURE_NOW')
+    for (const variant of ['src/data/demo/FIXTURES', 'Src/data/demo/fixtures']) {
+      const r2 = spawnSync('node', [sealedScript], {
+        cwd: root,
+        env: { ...process.env, FIXTURE_OUT_DIR: variant, FIXTURE_NOW: LONG_AFTER },
+        encoding: 'utf8',
+      })
+      // On a case-insensitive disk the variant IS the real directory and is refused;
+      // on a case-sensitive one it is a different (new) directory and the run is a test run.
+      if (
+        existsSync(resolve(root, variant)) &&
+        realpathSync.native(resolve(root, variant)).toLowerCase() ===
+          realpathSync.native(resolve(root, 'src/data/demo/fixtures')).toLowerCase()
+      ) {
+        expect(r2.status, variant).toBe(1)
+        expect(r2.stderr).toContain('Refusing FIXTURE_NOW')
+      }
+    }
     const r = spawnSync('node', [sealedScript], {
       cwd: root,
       env: { ...process.env, FIXTURE_PENDING: '/tmp/x.json' },

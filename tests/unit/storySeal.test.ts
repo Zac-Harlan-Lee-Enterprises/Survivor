@@ -154,11 +154,15 @@ describe('the raw fixture is exactly what the generator writes', () => {
 })
 
 describe('local pending picks never reach git', () => {
-  it('git ls-files lists nothing under data/local/ or named pending-picks*', () => {
+  it('git ls-files lists nothing under data/local/, nothing like pending picks, data/pending.json or picks-week*.json', () => {
     if (!existsSync('.git')) return
     const tracked = execFileSync('git', ['ls-files'], { encoding: 'utf8' }).split('\n')
-    expect(tracked.filter((f) => f.startsWith('data/local/') || /pending-picks/.test(f))).toEqual(
-      [],
-    )
+    expect(
+      tracked.filter(
+        (f) =>
+          f.startsWith('data/local/') ||
+          /pending[-_ .]?picks|(^|\/)data\/pending\.json$|(^|\/)picks-week[^/]*\.json$/i.test(f),
+      ),
+    ).toEqual([])
   })
 })
