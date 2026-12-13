@@ -663,6 +663,15 @@
     "passes": true
   },
   {
+    "id": "at-stake-live",
+    "category": "ui",
+    "description": "The league home shows a What's at stake panel while picks are locked and a survivor's game is open, derived only by the rules engine (projectWeek, a hypothetical-snapshot evaluation): per game the state (kickoff, score, final), who rides each side and what a win, loss or tie would mean, the league outcome if the scores hold (games under way) and every ending of up to four open games, with the final-week tiebreak and void, tie, missing and sealed picks handled. The slate marks games a survivor picked (never a sealed pick); the home graveyard is compact (latest row as full funerals, the rest small stones, a count, Pay respects); the leaderboard shows teams left per survivor, expandable. ZT-5.",
+    "verification": "npx vitest run src/domain/rules/whatIf.test.ts src/features/league-home/AtStake.test.tsx src/components/GraveMarker.test.tsx && npx playwright test tests/e2e/at-stake.spec.ts tests/e2e/graveyard.spec.ts",
+    "priority": 1,
+    "hermetic": true,
+    "passes": true
+  },
+  {
     "id": "link-preview-noindex",
     "category": "publishing",
     "description": "The published index.html (and 404.html) carries Open Graph + Twitter card tags with an absolute 1200x630 image that names no league member, and robots noindex, nofollow, noimageindex (ZT-6).",

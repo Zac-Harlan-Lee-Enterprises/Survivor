@@ -60,7 +60,11 @@ test.describe('player workflow (demo mode, no backend)', () => {
     await page.goto('./#/leaderboard')
     const row = page.getByRole('listitem').filter({ hasText: 'Dave Johnson' }).first()
     await expect(row).toContainText(/locked in/i)
-    await expect(row).not.toContainText(/DET/)
+    // (The row also lists the teams still open to them, DET among them; what must
+    // not show is the pick itself, in the "This week" cell.)
+    await expect(
+      row.locator('dl > div').filter({ has: page.getByText('This week', { exact: true }) }),
+    ).not.toContainText(/DET/)
   })
 
   test('the admin picks panel shows picks by default in local commissioner mode, and still toggles', async ({

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { evaluateSeason, findStanding, pickMargin, teamsOnBye, weekSummary } from './engine'
+import {
+  breakTieWithStep,
+  evaluateSeason,
+  findStanding,
+  pickMargin,
+  teamsOnBye,
+  weekSummary,
+} from './engine'
 import { kickoffFor, scenario } from '../testing/scenario'
 
 // "now" defaults to the Tuesday after week 3 — weeks 1–3 resolved, week 4 open.
@@ -835,5 +842,90 @@ describe('teams on bye', () => {
   it('is sorted by name, so the list does not reshuffle between renders', () => {
     const names = teamsOnBye(snap.games, snap.season.year, 2).map((t) => t.fullName)
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)))
+  })
+})
+
+describe('the tiebreaker names the step that settled it', () => {
+  const hist = (week: number, margin: number) =>
+    [
+      {
+        week,
+        pick: { teamId: 'GB' },
+        outcome: 'win',
+        game: {
+          status: 'final',
+          homeTeamId: 'GB',
+          awayTeamId: 'CHI',
+          homeScore: 10 + margin,
+          awayScore: 10,
+        },
+      },
+    ] as never
+  const entry = (playerId: string, livesLeft: number, ...weeks: [number, number][]) => ({
+    playerId,
+    livesLeft,
+    history: weeks.flatMap(([w, m]) => hist(w, m)),
+  })
+
+  it('lives left, first', () => {
+    const r = breakTieWithStep([entry('a', 3, [18, 1]), entry('b', 2, [18, 30])], 18)
+    expect(r).toEqual({ winners: ['a'], step: 'lives' })
+  })
+  it('then the season margin', () => {
+    const r = breakTieWithStep(
+      [entry('a', 2, [17, 9], [18, 1]), entry('b', 2, [17, 1], [18, 1])],
+      18,
+    )
+    expect(r).toEqual({ winners: ['a'], step: 'season-margin' })
+  })
+  it('then the final week alone', () => {
+    const r = breakTieWithStep(
+      [entry('a', 2, [17, 10], [18, 3]), entry('b', 2, [17, 6], [18, 7])],
+      18,
+    )
+    expect(r).toEqual({ winners: ['b'], step: 'final-week-margin' })
+  })
+  it('a dead heat on all three is left to the commissioner', () => {
+    const r = breakTieWithStep([entry('a', 2, [18, 4]), entry('b', 2, [18, 4])], 18)
+    expect(r.step).toBe('dead-heat')
+    expect(r.winners.sort()).toEqual(['a', 'b'])
+  })
+  it('evaluateSeason reports the step and who it was between', () => {
+    const snap = scenario()
+      .weeks(18, 18)
+      .withSettings({ simultaneousEliminationPolicy: 'play-it-out' })
+      .players('ann', 'bob')
+      .game(18, 'GB', 'CHI', { final: 'GB', score: [30, 3] })
+      .game(18, 'DEN', 'KC', { final: 'DEN', score: [10, 9] })
+      .pick('ann', 18, 'GB')
+      .pick('bob', 18, 'DEN')
+      .build()
+    const ev = evaluateSeason(snap, { now: kickoffFor(18, 48) })
+    expect(ev.championIds).toEqual(['ann'])
+    expect(ev.tiebreak?.step).toBe('season-margin')
+    expect([...ev.tiebreak!.candidates].sort()).toEqual(['ann', 'bob'])
+  })
+  it('a recorded decision is reported as the commissioner’s', () => {
+    const snap = scenario()
+      .weeks(18, 18)
+      .withSettings({ simultaneousEliminationPolicy: 'play-it-out' })
+      .players('ann', 'bob')
+      .game(18, 'GB', 'CHI', { final: 'GB', score: [10, 3] })
+      .game(18, 'DEN', 'KC', { final: 'DEN', score: [17, 10] })
+      .pick('ann', 18, 'GB')
+      .pick('bob', 18, 'DEN')
+      .decide(['bob'])
+      .build()
+    const ev = evaluateSeason(snap, { now: kickoffFor(18, 48) })
+    expect(ev.tiebreak?.step).toBe('commissioner-decision')
+    expect(ev.championIds).toEqual(['bob'])
+  })
+  it('no tiebreak when the season is not decided by one', () => {
+    const snap = scenario()
+      .players('ann', 'bob')
+      .game(1, 'GB', 'CHI', { final: 'GB' })
+      .pick('ann', 1, 'GB')
+      .build()
+    expect(evaluateSeason(snap, { now: AFTER_WEEK_3 }).tiebreak).toBeNull()
   })
 })
