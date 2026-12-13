@@ -42,6 +42,7 @@ Strikes, lives remaining, eliminated status/week, teams used/remaining, standing
 | `SEASON#<seasonId>` | `PICKDEL#<playerId>#<ww>` | tombstone left when the commissioner deletes a pick; the season import skips it |
 | `SEASON#<seasonId>` | `DECISION` | SeasonDecision |
 | `PLAYER#<playerId>` | `PROFILE` | PlayerProfile (+ email) |
+| `PLAYER#<playerId>` | `IMPORTEDIMG#<imageId>` | marker: the season import has loaded this image once (so a removed headshot is not brought back) |
 | `PLAYER#<playerId>` | `IMAGE#<imageId>` | PlayerImage |
 | `USER#<cognitoSub>` | `PLAYER` | identity → player link |
 | `NFL#<year>` | `WEEK#<ww>` | NFLWeek |

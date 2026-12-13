@@ -181,6 +181,14 @@ export class LeagueRepo {
     await this.store.put({ ...K.image(image.playerId, image.id), ...image })
   }
 
+  /** The season import loads each source image at most once, even if the member removes it. */
+  async imageWasImported(playerId: string, imageId: string): Promise<boolean> {
+    const { PK, SK } = K.imageImported(playerId, imageId)
+    return (await this.store.get(PK, SK)) !== null
+  }
+  async markImageImported(playerId: string, imageId: string, at: string): Promise<void> {
+    await this.store.put({ ...K.imageImported(playerId, imageId), playerId, imageId, at })
+  }
   async deleteImage(playerId: string, imageId: string): Promise<void> {
     const { PK, SK } = K.image(playerId, imageId)
     await this.store.delete(PK, SK)

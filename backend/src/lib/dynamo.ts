@@ -86,6 +86,8 @@ export class DynamoStore implements TableStore {
   }
 
   async batchGet(keys: Array<{ PK: string; SK: string }>): Promise<Item[]> {
+    // DynamoDB rejects a batch that names the same key twice.
+    const unique = uniqueKeys(keys)
     return batchGetAll(async (chunk) => {
       const r = await this.doc.send(
         new BatchGetCommand({ RequestItems: { [this.tableName]: { Keys: chunk } } }),
@@ -97,11 +99,16 @@ export class DynamoStore implements TableStore {
           SK: string
         }>,
       }
-    }, keys)
+    }, unique)
   }
 }
 
 type Key = { PK: string; SK: string }
+
+/** The same key listed twice is one key (DynamoDB refuses a batch that repeats one). */
+export function uniqueKeys(keys: Key[]): Key[] {
+  return [...new Map(keys.map((k) => [`${k.PK}\u0000${k.SK}`, k])).values()]
+}
 
 /**
  * BatchGetItem may hand back UnprocessedKeys (throttling, response size limit)

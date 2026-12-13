@@ -286,4 +286,84 @@ describe('season import', () => {
     )
     expect(p?.gameId).toBe(fixture.picks[0]!.gameId)
   })
+
+  it('does not revert a result that moved on after the file was cut', async () => {
+    const repo = new LeagueRepo(new MemoryStore())
+    await importSeason(repo, fixture, base)
+    const [id] = Object.keys(FINALS).filter((k) => fixture.games.some((g) => g.id === k))
+    const game = (await repo.getGame(2026, fixture.games.find((g) => g.id === id)!.week, id!))!
+    await repo.saveGame(
+      { ...game, homeScore: 99, resultVersion: game.resultVersion + 1 },
+      game.resultVersion,
+    )
+    const again = await importSeason(repo, fixture, base)
+    expect(again.resultsApplied).toBe(0)
+    const after = await repo.getGame(2026, game.week, id!)
+    expect(after).toMatchObject({ homeScore: 99, resultVersion: game.resultVersion + 1 })
+  })
+
+  it('a game another writer changes mid-import is skipped, and the import still finishes', async () => {
+    const repo = new LeagueRepo(new MemoryStore())
+    const real = repo.saveGame.bind(repo)
+    let bumped = false
+    repo.saveGame = async (g, expected) => {
+      if (!bumped && expected !== null) {
+        bumped = true
+        // the sync lands first: same game, version moves on
+        await real({ ...g, homeScore: 7, resultVersion: expected + 5 }, null)
+      }
+      return real(g, expected)
+    }
+    const report = await importSeason(repo, fixture, base)
+    expect(bumped).toBe(true)
+    expect(report.picks).toBe(fixture.picks.length)
+    expect((await repo.listPicks('2026')).length).toBe(fixture.picks.length)
+    expect(await repo.getLeague('league')).not.toBeNull()
+  })
+
+  it('a run that dies halfway leaves no league to serve, and a second run completes it', async () => {
+    const repo = new LeagueRepo(new MemoryStore())
+    const real = repo.savePick.bind(repo)
+    let n = 0
+    repo.savePick = async (p, prev) => {
+      if (++n === 5) throw new Error('boom')
+      return real(p, prev)
+    }
+    await expect(importSeason(repo, fixture, base)).rejects.toThrow('boom')
+    expect(await repo.getLeague('league')).toBeNull()
+    repo.savePick = real
+    await importSeason(repo, fixture, base)
+    expect(await repo.getLeague('league')).not.toBeNull()
+    expect((await repo.listPicks('2026')).length).toBe(fixture.picks.length)
+  })
+
+  it('a headshot the member removed stays removed on a re-run', async () => {
+    const repo = new LeagueRepo(new MemoryStore())
+    const uploads: string[] = []
+    const opts = {
+      ...base,
+      uploadObject: async (key: string) => void uploads.push(key),
+      variantSource: (p: string) => p,
+    }
+    await importSeason(repo, fixture, opts)
+    const img = (await repo.listImages(['maya-israel']))[0]!
+    // what DELETE /players/:id/image does
+    await repo.deleteImage('maya-israel', img.id)
+    await repo.putProfile({ ...(await repo.getProfile('maya-israel'))!, imageId: null })
+    uploads.length = 0
+    await importSeason(repo, fixture, opts)
+    expect(await repo.listImages(['maya-israel'])).toEqual([])
+    expect((await repo.getProfile('maya-israel'))?.imageId).toBeNull()
+    expect(uploads.some((k) => k.includes('img-maya-israel'))).toBe(false)
+  })
+
+  it('refuses ids that could collide with key prefixes, and a source with overrides or a decision', async () => {
+    const repo = new LeagueRepo(new MemoryStore())
+    await expect(importSeason(repo, fixture, { ...base, seasonId: '2026#x' })).rejects.toThrow(
+      /ids may only/,
+    )
+    await expect(
+      importSeason(repo, { ...fixture, decision: { seasonId: 'x' } as never }, base),
+    ).rejects.toThrow(/does not carry/)
+  })
 })

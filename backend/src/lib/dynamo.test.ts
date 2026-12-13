@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { batchGetAll } from './dynamo'
+import { batchGetAll, uniqueKeys } from './dynamo'
 
 const key = (n: number) => ({ PK: `P${n}`, SK: 'S' })
 
@@ -34,5 +34,11 @@ describe('batchGetAll', () => {
         async () => {},
       ),
     ).rejects.toThrow(/unprocessed/)
+  })
+})
+
+describe('uniqueKeys', () => {
+  it('drops repeated keys, keeping order', () => {
+    expect(uniqueKeys([key(1), key(2), key(1)]).map((k) => k.PK)).toEqual(['P1', 'P2'])
   })
 })

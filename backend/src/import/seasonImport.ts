@@ -23,6 +23,11 @@ import { ConditionFailed } from '../lib/store'
  *     (LeagueRepo.deletePick) that the import honours, so it stays deleted. Weeks
  *     (bye lists) are written only when absent too: a commissioner's manual
  *     schedule entry or the provider's later version is newer than the file.
+ *   - A RUN THAT STOPS HALFWAY IS NOT VISIBLE. The league row is written last, so
+ *     until a run completes the API finds no league and serves nothing; run it
+ *     again. Results are applied only to games that have none yet, and a game
+ *     another writer changed meanwhile is skipped, not fatal. A headshot is
+ *     imported once ever (a marker), so one the member removed stays removed.
  *   - NO EMAILS IN THE SOURCE. The snapshot carries none; addresses come from a
  *     separate map the commissioner holds outside the repository, and an address
  *     already stored is kept (it may already be linked to a sign-in).
@@ -70,6 +75,13 @@ export async function importSeason(
   options: SeasonImportOptions,
 ): Promise<SeasonImportReport> {
   const { leagueId, seasonId } = options
+  for (const id of [leagueId, seasonId])
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(id))
+      throw new Error('league and season ids may only use a-z, 0-9 and "-"')
+  if (source.gameOverrides.length > 0 || source.decision)
+    throw new Error(
+      'The source has game overrides or a season decision; this import does not carry them.',
+    )
   const emails = checkEmails(
     options.emails ?? {},
     source.memberships.map((m) => m.playerId),
@@ -103,12 +115,6 @@ export async function importSeason(
     headshotsUploaded: 0,
   }
 
-  // League and season are written once; the commissioner may change them afterwards.
-  if (!(await repo.getLeague(leagueId)))
-    await repo.putLeague({ ...source.league, id: leagueId, currentSeasonId: seasonId })
-  if (!(await repo.getSeason(leagueId, seasonId)))
-    await repo.putSeason({ ...source.season, id: seasonId, leagueId })
-
   for (const m of source.memberships) {
     const existing = await repo.getMembership(leagueId, seasonId, m.playerId)
     if (!existing) await repo.putMembership({ ...m, leagueId, seasonId })
@@ -131,6 +137,7 @@ export async function importSeason(
 
   for (const image of source.images) {
     if ((await repo.listImages([image.playerId])).length > 0) continue
+    if (await repo.imageWasImported(image.playerId, image.id)) continue
     // Only uploaded photos move to the bucket; the built-in SVG avatar is not one.
     if (image.contentType === 'image/svg+xml') continue
     const stored: PlayerImage = { ...image, variants: { ...image.variants } }
@@ -147,6 +154,7 @@ export async function importSeason(
       stored.variants[variant] = key
     }
     await repo.putImage(stored)
+    await repo.markImageImported(image.playerId, image.id, options.at)
     const profile = await repo.getProfile(image.playerId)
     if (profile && !profile.imageId) await repo.putProfile({ ...profile, imageId: image.id })
   }
@@ -188,6 +196,13 @@ export async function importSeason(
       report.picksAlreadyThere += 1
     }
   }
+
+  // Last, so a run that stops early leaves no league for the API to serve. Written once;
+  // the commissioner may change both afterwards.
+  if (!(await repo.getSeason(leagueId, seasonId)))
+    await repo.putSeason({ ...source.season, id: seasonId, leagueId })
+  if (!(await repo.getLeague(leagueId)))
+    await repo.putLeague({ ...source.league, id: leagueId, currentSeasonId: seasonId })
 
   await repo.recordAudit({
     id: `import-${options.at}`,
@@ -237,7 +252,8 @@ async function applyFinals(
   const byId = new Map(games.map((g) => [g.id, g]))
   for (const [gameId, [away, home]] of Object.entries(finals)) {
     const game = byId.get(gameId)
-    if (!game) continue
+    // Only a game with no result yet: a result that has moved on since the file was cut stays.
+    if (!game || game.status !== 'scheduled') continue
     updates.push({
       gameId,
       status: 'final',
@@ -252,8 +268,13 @@ async function applyFinals(
   let applied = 0
   for (const g of batch.changed as NFLGame[]) {
     const prev = byId.get(g.id)!
-    await repo.saveGame(g, prev.resultVersion)
-    applied += 1
+    try {
+      await repo.saveGame(g, prev.resultVersion)
+      applied += 1
+    } catch (err) {
+      // Someone else (the sync, the commissioner) wrote this game meanwhile: theirs stands.
+      if (!(err instanceof ConditionFailed)) throw err
+    }
   }
   return applied
 }

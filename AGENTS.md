@@ -135,7 +135,7 @@ Ports are deliberately unusual (`build/ports.json`: dev 5891, pages 5892, test 5
 | `scripts/serve-static.mjs` | GitHub Pages look-alike server (real 404s, base-only). |
 | `build/githubPagesPlugin.ts` | Emits base-aware `404.html` + `.nojekyll` at build time. |
 | `backend/src/app.ts` | Lambda router; `/public/*` anonymous GETs, everything else JWT. |
-| `backend/src/import/seasonImport.ts` | Loads the shipped season (`demo-season.json`) into the connected-mode table: idempotent, adds only what is missing, refuses duplicate/malformed emails. |
+| `backend/src/import/seasonImport.ts` | Loads the shipped season (`demo-season.json`) into the connected-mode table. Re-runnable: adds only what is missing (league and season last; weeks, picks, results, profiles and headshots are never overwritten, a deleted pick or removed headshot is not brought back); refuses duplicate, malformed and unknown-playerId emails before writing. |
 | `scripts/import-season.ts` | CLI for the above (`npm run api:import`, `--dry-run` first); the emails file lives outside the repo. |
 | `backend/src/lib/keys.ts` | Single-table DynamoDB key design. |
 | `infra/template.yaml` | SAM: table, bucket, Cognito, HTTP API, functions, schedule. |

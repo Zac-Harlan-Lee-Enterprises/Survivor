@@ -15,6 +15,7 @@
  *   SEASON#<seasonId>     DECISION                        SeasonDecision
  *   PLAYER#<playerId>     PROFILE                         PlayerProfile (+ email)
  *   PLAYER#<playerId>     IMAGE#<imageId>                 PlayerImage
+ *   PLAYER#<playerId>     IMPORTEDIMG#<imageId>           marker: the season import has loaded this image once
  *   USER#<cognitoSub>     PLAYER                          { playerId } identity link
  *   NFL#<year>            WEEK#<ww>                       NFLWeek
  *   NFL#<year>            GAME#<ww>#<gameId>              NFLGame
@@ -70,6 +71,10 @@ export const K = {
   image: (playerId: string, imageId: string) => ({
     PK: `PLAYER#${playerId}`,
     SK: `IMAGE#${imageId}`,
+  }),
+  imageImported: (playerId: string, imageId: string) => ({
+    PK: `PLAYER#${playerId}`,
+    SK: `IMPORTEDIMG#${imageId}`,
   }),
   imagesPrefix: (playerId: string) => ({ PK: `PLAYER#${playerId}`, prefix: 'IMAGE#' }),
   user: (sub: string) => ({ PK: `USER#${sub}`, SK: 'PLAYER' }),

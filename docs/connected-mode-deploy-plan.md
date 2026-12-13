@@ -19,6 +19,8 @@ Goal: league members sign in with their own account and enter their own picks; t
 | L4 | Lambda log groups never expire | Explicit `AWS::Logs::LogGroup` for both functions, `RetentionInDays: 30` |
 | L5 | App client has no `ExplicitAuthFlows`; email changes need no re-verification; user names are case-sensitive; refresh tokens last 30 days | `ExplicitAuthFlows: [ALLOW_REFRESH_TOKEN_AUTH]`; `UserAttributeUpdateSettings.AttributesRequireVerificationBeforeUpdate: [email]`; `UsernameConfiguration.CaseSensitive: false` (cannot be changed on an existing pool, so it must be there on first deploy); `RefreshTokenValidity: 7` |
 
+Further template items from the data review (also `infra/`, so also proposed, not applied): `DeletionProtectionEnabled: true` on the table (`DeletionPolicy: Retain` only protects against stack deletion, not `delete-table`); `OnDemandThroughput` (`MaxReadRequestUnits`, `MaxWriteRequestUnits`) as a table-level cost ceiling behind M2's throttling; optionally `SSESpecification` with the AWS-managed key for the table that holds email addresses. No `TableName` is set and the table is `Retain`, so deleting and redeploying the stack orphans the old table and starts an empty one: restore data by re-running the import against the old table name, not by redeploying blind.
+
 Also a deploy step, before anything is switched on: **create an AWS Budgets alert** (for example a monthly cost budget of $5 with email alerts at 50% and 100%) on the account, so a runaway bill is noticed in days, not at month end.
 
 ## Decisions the owner makes first
@@ -67,7 +69,9 @@ cd infra && sam validate --lint && sam build && sam deploy
 
 ### 3. Load this season
 
-Before the real run, note what a re-run does: it adds what is missing and does not overwrite league, season, profile, pick, result or email rows already stored, a pick the commissioner deleted stays deleted (deleting leaves a tombstone the import honours), weeks are not rewritten, and an address already stored is kept (a different one in the file is reported as `emailsKept`, not applied). Duplicate or malformed addresses, or a playerId not in the roster, make it stop before writing anything.
+First take an **on-demand DynamoDB backup** of the table (`aws dynamodb create-backup`), so a bad import can be rolled back; point-in-time recovery is on but a named backup is quicker to find.
+
+Before the real run, note what a re-run does: it adds what is missing and does not overwrite league, season, profile, pick, result or email rows already stored, a pick the commissioner deleted stays deleted (deleting leaves a tombstone the import honours), weeks are not rewritten, results already stored are not touched (a game another writer changes mid-run is skipped, not fatal), a headshot is imported once ever (one a member removed stays removed), and an address already stored is kept (a different one in the file is reported as `emailsKept`, not applied). Duplicate or malformed addresses, or a playerId not in the roster, make it stop before writing anything.
 
 
 Make the emails file (outside the repo):
@@ -89,7 +93,7 @@ export AWS_REGION=us-east-1 TABLE_NAME=<TableName> IMAGES_BUCKET=<bucket name fr
 npm run api:import -- --emails ~/survivor-emails.json --results espn --headshots public
 ```
 
-It writes the league, season, 30 members, headshots (to `images/<id>/…`), 272 games, 210 picks and every final so far. It can be run again (for example once an email is added, or ESPN was down for a week) under the rules above. Stop merging pick pull requests before this run; a pick that arrives afterwards is entered by the commissioner in the app, or the import run again.
+It writes (league and season last, so a run that stops early serves nothing) the league, season, 30 members, headshots (to `images/<id>/…`), 272 games, 210 picks and every final so far. It can be run again (for example once an email is added, or ESPN was down for a week) under the rules above. Stop merging pick pull requests before this run; a pick that arrives afterwards is entered by the commissioner in the app, or the import run again.
 
 ### 4. Invite members (each gets their own account)
 
@@ -176,5 +180,7 @@ Verified locally, with output kept in the pull request:
 - The browser bundle builds in connected mode with sample variables.
 - Sign-out: Cognito's discovery document lacks an end-session endpoint, which would have made Sign out throw. The code now derives the Hosted UI `/logout` endpoint and sends `client_id` and `logout_uri`; the test builds the real sign-out URL with `oidc-client-ts` and asserts it. That Cognito accepts that URL and ends its session is **not** verified.
 - Tokens are held in `sessionStorage` (test asserts nothing reaches `localStorage`).
+
+**Known limits of the import (data review, not fixed here):** email uniqueness is checked in code against the roster and current-season members, not enforced in the data, so two members added through different routes with one address could both fail to sign in (nothing is linked to the wrong person); `--dry-run` previews into an empty store, so it cannot show what a re-run against the real table would skip; `saveGame(g, null)` is an unconditional write, so a game created by two writers at once can lose a result (the next sync repairs it); a profile edited during an import can lose that edit (a window of seconds); the existing `POST /seasons/:id/picks/import` route overwrites by design and should not be mixed with this import; every test runs on the in-memory store, which differs from DynamoDB in ordering, consistency, pagination and limits, and `DynamoStore` has never run against DynamoDB or DynamoDB Local. **Run the import twice, delete a pick and a headshot, and run it again against a throwaway stack before the real one.**
 
 **Not verified (needs the account or a human):** `sam deploy` itself and the resources it creates; Cognito Hosted UI sign-in, the invitation email, and the first-sign-in password change; that API Gateway's JWT authorizer accepts the ID token (it validates `aud` against the app client, as AWS documents) and passes the `email` and `email_verified` claims; `DynamoStore` against real DynamoDB (all tests use the in-memory store; DynamoDB Local was not pulled); presigned headshot upload to a real bucket and the import's headshot upload; CORS preflight from the Pages origin; `verify-connected.sh` against a live API (its anonymous paths were wrong, now `/public/...`, still unrun); the scheduled sync on AWS; real cost. Step 5 above is the rehearsal that closes most of these before the published site changes.
