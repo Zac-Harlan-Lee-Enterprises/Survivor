@@ -67,6 +67,8 @@ export interface SeasonImportReport {
   picksRepointed: number
   resultsApplied: number
   headshotsUploaded: number
+  /** Weeks, league, season and index rows a conditional write found already there (kept, not overwritten). */
+  rowsKept: number
 }
 
 export async function importSeason(
@@ -120,6 +122,7 @@ export async function importSeason(
     picksRepointed: 0,
     resultsApplied: 0,
     headshotsUploaded: 0,
+    rowsKept: 0,
   }
 
   for (const m of source.memberships) {
@@ -169,7 +172,7 @@ export async function importSeason(
   }
 
   // If absent, atomically: a week the provider or commissioner wrote meanwhile is kept.
-  for (const w of source.weeks) await repo.putWeekIfAbsent(w)
+  for (const w of source.weeks) if (!(await repo.putWeekIfAbsent(w))) report.rowsKept += 1
   for (const g of source.games) {
     const there = await repo.getGame(g.seasonYear, g.week, g.id)
     if (there) report.gamesAlreadyThere += 1
@@ -212,8 +215,12 @@ export async function importSeason(
   // (the league, the season, and each one's index row) is written only if absent, on its
   // own, so a re-run repairs a pair that was cut in half and never overwrites a
   // commissioner's change, even on a stale read.
-  await repo.putSeasonIfAbsent({ ...source.season, id: seasonId, leagueId })
-  await repo.putLeagueIfAbsent({ ...source.league, id: leagueId, currentSeasonId: seasonId })
+  report.rowsKept += await repo.putSeasonIfAbsent({ ...source.season, id: seasonId, leagueId })
+  report.rowsKept += await repo.putLeagueIfAbsent({
+    ...source.league,
+    id: leagueId,
+    currentSeasonId: seasonId,
+  })
 
   await repo.recordAudit({
     id: `import-${options.at}`,

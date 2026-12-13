@@ -262,6 +262,7 @@ describe('season import', () => {
       variantSource: (p) => `public/${p}`,
     })
     expect(report.headshotsUploaded).toBe(60)
+    expect(report.rowsKept).toBe(0)
     const img = (await repo.listImages(['maya-israel']))[0]!
     expect(img.variants).toEqual({
       thumb: 'images/img-maya-israel/thumb.webp',
@@ -298,6 +299,8 @@ describe('season import', () => {
     )
     const again = await importSeason(repo, fixture, base)
     expect(again.resultsApplied).toBe(0)
+    // Every week, plus the league, season and their two index rows, was found and kept.
+    expect(again.rowsKept).toBe(fixture.weeks.length + 4)
     const after = await repo.getGame(2026, game.week, id!)
     expect(after).toMatchObject({ homeScore: 99, resultVersion: game.resultVersion + 1 })
   })

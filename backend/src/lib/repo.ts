@@ -72,9 +72,10 @@ export class LeagueRepo {
    * Writes the league row and its index row, each only if absent, and ALWAYS tries
    * both, so a run that died between the two is repaired by the next one.
    */
-  async putLeagueIfAbsent(league: League): Promise<void> {
-    await this.putIfAbsent({ ...K.league(league.id), ...league })
-    await this.putIfAbsent({ ...K.leagueIndex(league.id), leagueId: league.id })
+  async putLeagueIfAbsent(league: League): Promise<number> {
+    const a = await this.putIfAbsent({ ...K.league(league.id), ...league })
+    const b = await this.putIfAbsent({ ...K.leagueIndex(league.id), leagueId: league.id })
+    return Number(!a) + Number(!b) // rows that were already there
   }
 
   async getSeason(leagueId: string, seasonId: string): Promise<Season | null> {
@@ -89,16 +90,20 @@ export class LeagueRepo {
   }
 
   /** As putLeagueIfAbsent, for the season row and its SEASONS index row. */
-  async putSeasonIfAbsent(season: Season): Promise<void> {
-    await this.putIfAbsent({ ...K.season(season.leagueId, season.id), ...season })
-    await this.putIfAbsent({ ...K.seasonIndex(season.id), leagueId: season.leagueId })
+  async putSeasonIfAbsent(season: Season): Promise<number> {
+    const a = await this.putIfAbsent({ ...K.season(season.leagueId, season.id), ...season })
+    const b = await this.putIfAbsent({ ...K.seasonIndex(season.id), leagueId: season.leagueId })
+    return Number(!a) + Number(!b)
   }
 
-  private async putIfAbsent(item: Item, options: PutOptions = {}): Promise<void> {
+  /** Returns true when the row was written, false when it was already there. */
+  private async putIfAbsent(item: Item, options: PutOptions = {}): Promise<boolean> {
     try {
       await this.store.put(item, { ...options, ifNotExists: true })
+      return true
     } catch (err) {
       if (!(err instanceof ConditionFailed)) throw err
+      return false
     }
   }
 
@@ -338,8 +343,8 @@ export class LeagueRepo {
   }
 
   /** The import's write: never replaces a week the provider or commissioner has written. */
-  async putWeekIfAbsent(w: NFLWeek): Promise<void> {
-    await this.putIfAbsent({ ...K.week(w.seasonYear, w.week), ...w })
+  async putWeekIfAbsent(w: NFLWeek): Promise<boolean> {
+    return this.putIfAbsent({ ...K.week(w.seasonYear, w.week), ...w })
   }
 
   async listGames(year: number, week?: number): Promise<NFLGame[]> {
