@@ -57,6 +57,89 @@ async function load(repo: LeagueRepo) {
 const base = { leagueId: 'league', seasonId: '2026', at: AT, finals: FINALS }
 
 describe('season import', () => {
+  it('refuses duplicate, malformed and unknown emails, case-insensitively, before writing anything', async () => {
+    for (const emails of [
+      { 'zac-harlan': 'a@example.com', 'maya-israel': ' A@Example.com ' },
+      { 'zac-harlan': 'not-an-email' },
+      { nobody: 'a@example.com' },
+    ] as Record<string, string>[]) {
+      const store = new MemoryStore()
+      const repo = new LeagueRepo(store)
+      const err = await importSeason(repo, fixture, { ...base, emails }).catch((e: Error) => e)
+      expect(err).toBeInstanceOf(Error)
+      expect((err as Error).message).toContain('nothing was written')
+      expect((err as Error).message).not.toContain('example.com') // names members, not addresses
+      expect(await repo.getLeague('league')).toBeNull()
+    }
+  })
+
+  it('refuses an address already stored for another member', async () => {
+    const repo = new LeagueRepo(new MemoryStore())
+    await importSeason(repo, fixture, { ...base, emails: { 'zac-harlan': 'a@example.com' } })
+    await expect(
+      importSeason(repo, fixture, { ...base, emails: { 'maya-israel': 'A@example.com' } }),
+    ).rejects.toThrow(/same address/)
+  })
+
+  it('keeps an address already stored: the file cannot replace it after a sign-in linked it', async () => {
+    const repo = new LeagueRepo(new MemoryStore())
+    await importSeason(repo, fixture, { ...base, emails: { 'zac-harlan': 'first@example.com' } })
+    const again = await importSeason(repo, fixture, {
+      ...base,
+      emails: { 'zac-harlan': 'other@example.com' },
+    })
+    expect(again.emailsKept).toEqual(['zac-harlan'])
+    expect((await repo.getProfile('zac-harlan'))?.email).toBe('first@example.com')
+  })
+
+  it('never links a sign-in when two profiles share an address', async () => {
+    const repo = new LeagueRepo(new MemoryStore())
+    await importSeason(repo, fixture, base)
+    for (const id of ['zac-harlan', 'maya-israel']) {
+      await repo.putProfile({ ...(await repo.getProfile(id))!, email: 'same@example.com' })
+    }
+    expect(
+      await repo.findPlayerByEmail('Same@Example.com', ['zac-harlan', 'maya-israel']),
+    ).toBeNull()
+  })
+
+  it('leaves commissioner changes to the league and season alone on a re-run', async () => {
+    const repo = new LeagueRepo(new MemoryStore())
+    await importSeason(repo, fixture, base)
+    const league = (await repo.getLeague('league'))!
+    await repo.putLeague({ ...league, settings: { ...league.settings, defaultLives: 5 } })
+    const season = (await repo.getSeason('league', '2026'))!
+    await repo.putSeason({ ...season, status: 'complete' })
+    await importSeason(repo, fixture, base)
+    expect((await repo.getLeague('league'))!.settings.defaultLives).toBe(5)
+    expect((await repo.getSeason('league', '2026'))!.status).toBe('complete')
+  })
+
+  it('brings back a pick the commissioner deleted (documented), and a racing pick wins', async () => {
+    const repo = new LeagueRepo(new MemoryStore())
+    await importSeason(repo, fixture, base)
+    const p = fixture.picks[0]!
+    await repo.deletePick('2026', p.playerId, p.week)
+    await importSeason(repo, fixture, base)
+    expect(
+      (await repo.listPicks('2026')).some((x) => x.playerId === p.playerId && x.week === p.week),
+    ).toBe(true)
+    // A pick written between the import's read and its write is not clobbered.
+    await repo.deletePick('2026', p.playerId, p.week)
+    const real = repo.listPicks.bind(repo)
+    repo.listPicks = async (id) => {
+      const before = await real(id)
+      await repo.forcePick({ ...p, leagueId: 'league', seasonId: '2026', teamId: 'KC', version: 9 })
+      return before
+    }
+    await importSeason(repo, fixture, base)
+    repo.listPicks = real
+    const kept = (await repo.listPicks('2026')).find(
+      (x) => x.playerId === p.playerId && x.week === p.week,
+    )
+    expect(kept).toMatchObject({ teamId: 'KC', version: 9 })
+  })
+
   it('reproduces the published standings exactly', async () => {
     const repo = new LeagueRepo(new MemoryStore())
     const report = await importSeason(repo, fixture, base)

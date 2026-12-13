@@ -7,6 +7,7 @@ import {
 } from '@domain/index'
 import { imageKey } from '../lib/images'
 import type { LeagueRepo } from '../lib/repo'
+import { ConditionFailed } from '../lib/store'
 
 /**
  * Season import: loads an existing season (roster, headshots, schedule, picks,
@@ -14,11 +15,15 @@ import type { LeagueRepo } from '../lib/repo'
  * the standings the published site shows.
  *
  * Ground rules, each one tested in seasonImport.test.ts:
- *   - SAFE TO RE-RUN. Nothing already in the table is overwritten: a pick a
- *     member entered since the first run, a commissioner correction, a result
- *     that has moved on, all survive a second run. Only missing rows are added.
+ *   - SAFE TO RE-RUN. Rows already in the table are not overwritten: the league
+ *     and season (so commissioner changes to settings or status stay), each
+ *     member's profile fields, a pick a member entered since, a commissioner
+ *     correction, a result that has moved on. Only missing rows are added. One
+ *     consequence: a pick the commissioner DELETED after the first run is
+ *     missing, so a re-run puts the imported one back.
  *   - NO EMAILS IN THE SOURCE. The snapshot carries none; addresses come from a
- *     separate map the commissioner holds outside the repository.
+ *     separate map the commissioner holds outside the repository, and an address
+ *     already stored is kept (it may already be linked to a sign-in).
  *   - STANDINGS ARE NEVER STORED. Only the facts (picks, results) are written;
  *     the engine derives the rest, so there is nothing to keep in step.
  */
@@ -44,6 +49,8 @@ export interface SeasonImportReport {
   season: string
   members: number
   membersWithoutEmail: string[]
+  /** Members whose stored address differs from the file; the stored one was kept. */
+  emailsKept: string[]
   games: number
   gamesAlreadyThere: number
   picks: number
@@ -59,14 +66,29 @@ export async function importSeason(
   options: SeasonImportOptions,
 ): Promise<SeasonImportReport> {
   const { leagueId, seasonId } = options
-  const emails = Object.fromEntries(
-    Object.entries(options.emails ?? {}).map(([k, v]) => [k, v.trim().toLowerCase()]),
+  const emails = checkEmails(
+    options.emails ?? {},
+    source.memberships.map((m) => m.playerId),
   )
+  // Also against addresses already stored for other members, before anything is written.
+  const final = new Map<string, string>()
+  for (const m of source.memberships) {
+    // An address already stored wins: it may already be linked to a sign-in.
+    const email = (await repo.getProfile(m.playerId))?.email ?? emails[m.playerId]
+    if (!email) continue
+    const clash = final.get(email.trim().toLowerCase())
+    if (clash)
+      throw new Error(
+        `Emails refused, nothing was written:\n  ${m.playerId}: same address as ${clash}`,
+      )
+    final.set(email.trim().toLowerCase(), m.playerId)
+  }
   const report: SeasonImportReport = {
     league: leagueId,
     season: seasonId,
     members: 0,
     membersWithoutEmail: [],
+    emailsKept: [],
     games: 0,
     gamesAlreadyThere: 0,
     picks: 0,
@@ -76,16 +98,20 @@ export async function importSeason(
     headshotsUploaded: 0,
   }
 
-  // League and season are the same facts every time: safe to write again.
-  await repo.putLeague({ ...source.league, id: leagueId, currentSeasonId: seasonId })
-  await repo.putSeason({ ...source.season, id: seasonId, leagueId })
+  // League and season are written once; the commissioner may change them afterwards.
+  if (!(await repo.getLeague(leagueId)))
+    await repo.putLeague({ ...source.league, id: leagueId, currentSeasonId: seasonId })
+  if (!(await repo.getSeason(leagueId, seasonId)))
+    await repo.putSeason({ ...source.season, id: seasonId, leagueId })
 
   for (const m of source.memberships) {
     const existing = await repo.getMembership(leagueId, seasonId, m.playerId)
     if (!existing) await repo.putMembership({ ...m, leagueId, seasonId })
     const profile = source.profiles.find((p) => p.playerId === m.playerId)
     const stored = await repo.getProfile(m.playerId)
-    const email = emails[m.playerId] ?? stored?.email
+    const email = stored?.email ?? emails[m.playerId]
+    if (stored?.email && emails[m.playerId] && stored.email !== emails[m.playerId])
+      report.emailsKept.push(m.playerId)
     if (!email) report.membersWithoutEmail.push(m.playerId)
     // A profile the member has edited since is theirs; only fill what is missing.
     await repo.putProfile({
@@ -144,7 +170,13 @@ export async function importSeason(
       (g) => g.week === p.week && (g.homeTeamId === p.teamId || g.awayTeamId === p.teamId),
     )
     if (game && game.id !== p.gameId) report.picksRepointed += 1
-    await repo.forcePick({ ...p, leagueId, seasonId, gameId: game?.id ?? p.gameId })
+    try {
+      // If-not-exists: a pick that appears between the read above and this write wins.
+      await repo.savePick({ ...p, leagueId, seasonId, gameId: game?.id ?? p.gameId }, null)
+    } catch (err) {
+      if (!(err instanceof ConditionFailed)) throw err
+      report.picksAlreadyThere += 1
+    }
   }
 
   await repo.recordAudit({
@@ -156,6 +188,32 @@ export async function importSeason(
     summary: `Season imported: ${report.members} members, ${report.picks - report.picksAlreadyThere} picks, ${report.games - report.gamesAlreadyThere} games, ${report.resultsApplied} results`,
   })
   return report
+}
+
+/**
+ * Normalises the emails and refuses anything that would link a sign-in to the
+ * wrong member: a malformed address, a playerId that is not in the roster, or
+ * one address given to two members. Errors name playerIds, never addresses.
+ */
+export function checkEmails(raw: Record<string, string>, roster: string[]): Record<string, string> {
+  const out: Record<string, string> = {}
+  const owner = new Map<string, string>()
+  const problems: string[] = []
+  for (const [playerId, value] of Object.entries(raw)) {
+    const email = value.trim().toLowerCase()
+    if (email === '') continue
+    if (!roster.includes(playerId)) problems.push(`${playerId}: not in the roster`)
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      problems.push(`${playerId}: not an email address`)
+    else if (owner.has(email)) problems.push(`${playerId}: same address as ${owner.get(email)}`)
+    else {
+      owner.set(email, playerId)
+      out[playerId] = email
+    }
+  }
+  if (problems.length > 0)
+    throw new Error(`Emails refused, nothing was written:\n  ${problems.join('\n  ')}`)
+  return out
 }
 
 async function applyFinals(

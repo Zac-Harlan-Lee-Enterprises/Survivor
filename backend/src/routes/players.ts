@@ -58,6 +58,15 @@ export function registerPlayerRoutes(router: Router): void {
     let playerId = slugify(body.displayName) || `player-${existing.length + 1}`
     if (existing.some((m) => m.playerId === playerId) || (await ctx.repo.getProfile(playerId)))
       playerId = `${playerId}-${ctx.newId().slice(0, 6)}`
+    // One address, one member: a shared address would link a sign-in to whichever came first.
+    if (body.email) {
+      const holders = await ctx.repo.playersWithEmail(
+        body.email,
+        existing.map((m) => m.playerId),
+      )
+      if (holders.length > 0)
+        throw new HttpError(409, 'EMAIL_IN_USE', 'Another member already uses that email address.')
+    }
     const at = ctx.now().toISOString()
     const membership: LeagueMembership = {
       id: `m-${playerId}`,

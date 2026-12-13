@@ -19,7 +19,9 @@ import { createHarness, type Harness } from '../testing/harness'
 const NOW = kickoffFor(2, -24) // Saturday before week 2
 const SEASON = 'season-1'
 
-const IDENTITIES: Record<string, { sub: string; email: string }> = {
+const IDENTITIES: Record<string, { sub: string; email: string; verified?: boolean }> = {
+  'id-token-unverified': { sub: 'sub-new', email: 'ann@example.com', verified: false },
+  'id-token-cat': { sub: 'sub-cat', email: 'cat@example.com' },
   'id-token-ann': { sub: 'sub-ann', email: 'ann@example.com' },
   'id-token-bob': { sub: 'sub-bob', email: 'bob@example.com' },
   'id-token-out': { sub: 'sub-out', email: 'out@example.com' },
@@ -29,7 +31,7 @@ const IDENTITIES: Record<string, { sub: string; email: string }> = {
 function snapshot() {
   return scenario()
     .player('commish', { role: 'commissioner' })
-    .players('ann', 'bob')
+    .players('ann', 'bob', 'cat')
     .player('out', { livesOverride: 1 })
     .game(1, 'GB', 'CHI', { final: 'CHI' })
     .game(1, 'KC', 'DEN', { final: 'DEN' })
@@ -41,7 +43,12 @@ function snapshot() {
     .pick('bob', 1, 'KC')
     .pick('out', 1, 'GB')
     .pick('commish', 1, 'KC')
+    .pick('cat', 1, 'GB')
     .build()
+}
+
+function codes(r: { ok: boolean; violations?: { code: string }[] }): string[] {
+  return (r.violations ?? []).map((v) => v.code)
 }
 
 function clientFor(h: Harness, token: string | null): HttpClient {
@@ -56,6 +63,7 @@ function clientFor(h: Harness, token: string | null): HttpClient {
     const res = await h.call(init?.method ?? 'GET', u.pathname, {
       sub: who?.sub,
       email: who?.email,
+      emailVerified: who?.verified,
       body: init?.body ? JSON.parse(String(init.body)) : undefined,
       query: Object.fromEntries(u.searchParams),
     })
@@ -83,6 +91,10 @@ describe('connected mode: a member signs in and plays the week (browser adapters
     expect((await bob.request<{ playerId: string }>('/me')).playerId).toBe('bob')
     expect((await commish.request<{ isCommissioner: boolean }>('/me')).isCommissioner).toBe(true)
     await expect(anon.request('/me')).rejects.toMatchObject({ status: 401 })
+    // A first sign-in whose email Cognito has not verified links to nobody.
+    await expect(clientFor(h, 'id-token-unverified').request('/me')).rejects.toMatchObject({
+      status: 401,
+    })
 
     // Enter a pick, then change it before the deadline.
     const first = await annPicks.submitPick({
@@ -109,6 +121,26 @@ describe('connected mode: a member signs in and plays the week (browser adapters
     }
     const snap = await read(anon).getSeasonSnapshot(SEASON)
     expect(JSON.stringify(snap)).not.toContain('example.com') // no emails leave the API
+
+    // A stale version is refused, naming the reason; cat's own pick is entered for later.
+    const stale = await annPicks.submitPick({
+      playerId: 'ann',
+      seasonId: SEASON,
+      week: 2,
+      teamId: 'SF',
+      expectedVersion: 1,
+    })
+    expect(stale).toMatchObject({ ok: false })
+    expect(codes(stale)).toContain('VERSION_CONFLICT')
+    const cat = clientFor(h, 'id-token-cat')
+    expect(
+      await createApiPickRepository(cat).submitPick({
+        playerId: 'cat',
+        seasonId: SEASON,
+        week: 2,
+        teamId: 'KC',
+      }),
+    ).toMatchObject({ ok: true, pick: { teamId: 'KC', version: 1 } })
 
     // Refused by the server: a team already used, a bye, an eliminated member.
     const used = await createApiPickRepository(bob).submitPick({
@@ -149,10 +181,29 @@ describe('connected mode: a member signs in and plays the week (browser adapters
       teamId: 'SF',
       expectedVersion: 2,
     })
-    expect(lateChange.ok).toBe(false)
+    expect(codes(lateChange)).toEqual(['WEEK_LOCKED'])
 
-    // After the deadline everyone's pick is visible.
-    expect(weekTwo(await createApiPickRepository(bob).listPicks(SEASON))).toHaveLength(1)
+    // Once a game has kicked off: it cannot be picked, and a pick on it cannot be changed.
+    h.clock.now = new Date(kickoffFor(2, 1))
+    const started = await annPicks.submitPick({
+      playerId: 'ann',
+      seasonId: SEASON,
+      week: 2,
+      teamId: 'KC',
+      expectedVersion: 2,
+    })
+    expect(codes(started)).toEqual(expect.arrayContaining(['GAME_STARTED', 'WEEK_LOCKED']))
+    const stuck = await createApiPickRepository(cat).submitPick({
+      playerId: 'cat',
+      seasonId: SEASON,
+      week: 2,
+      teamId: 'SF',
+      expectedVersion: 1,
+    })
+    expect(codes(stuck)).toEqual(expect.arrayContaining(['EXISTING_PICK_LOCKED', 'WEEK_LOCKED']))
+
+    // After the deadline everyone's pick is visible (ann's and cat's).
+    expect(weekTwo(await createApiPickRepository(bob).listPicks(SEASON))).toHaveLength(2)
 
     // Only the commissioner can correct, it is recorded with a reason, and audited.
     await expect(

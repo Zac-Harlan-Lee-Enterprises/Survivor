@@ -2,6 +2,22 @@
 
 Goal: league members sign in with their own account and enter their own picks; the server enforces the rules; the commissioner can still correct anything, audited. This page is the ordered plan for a human to run. **Nothing here has been run against a cloud account.** What was and was not proven is listed at the end.
 
+> **Do not deploy this stack until the two Medium items in "Must fix before deploy" below (M1, M2) are closed.** M1 is closed in code in this pull request; M2 is a change to `infra/template.yaml`, which agents may not edit (`AGENTS.md`), so it waits for a human-reviewed change.
+
+## Must fix before deploy
+
+`AGENTS.md` lists `infra/` as a sensitive path: agents propose the diff, a human reviews, applies and commits it with the `SECURITY-REVIEW:` trailer. So the template is **unchanged** here and these are the proposed changes (from the security audit of this pull request):
+
+| ID | Problem in `infra/template.yaml` | Proposed change |
+|----|----------------------------------|-----------------|
+| **M1** | Tokens were kept in `localStorage`, shared by every site on the owner's `github.io` origin | **Done in this PR** (`src/data/api/auth.ts`: `sessionStorage`, tested). Side effect: a member signs in again in each new tab. |
+| **M2** | No throttling and no reserved concurrency: anonymous `/public/...` snapshot calls can run up cost | On `HttpApi` set `DefaultRouteSettings` (`ThrottlingBurstLimit: 20`, `ThrottlingRateLimit: 10`); on `ApiFunction` set `ReservedConcurrentExecutions: 10` (check the account's Lambda concurrency quota first: a new account may not allow a reservation) |
+| L3 | `http://localhost:5891` is trusted by the production client (callback, logout) and by API and S3 CORS | A `LocalDevOrigin` parameter, empty by default, used in those four lists only when set |
+| L4 | Lambda log groups never expire | Explicit `AWS::Logs::LogGroup` for both functions, `RetentionInDays: 30` |
+| L5 | App client has no `ExplicitAuthFlows`; email changes need no re-verification; user names are case-sensitive; refresh tokens last 30 days | `ExplicitAuthFlows: [ALLOW_REFRESH_TOKEN_AUTH]`; `UserAttributeUpdateSettings.AttributesRequireVerificationBeforeUpdate: [email]`; `UsernameConfiguration.CaseSensitive: false` (cannot be changed on an existing pool, so it must be there on first deploy); `RefreshTokenValidity: 7` |
+
+Also a deploy step, before anything is switched on: **create an AWS Budgets alert** (for example a monthly cost budget of $5 with email alerts at 50% and 100%) on the account, so a runaway bill is noticed in days, not at month end.
+
 ## Decisions the owner makes first
 
 1. **Which AWS account and region?** (The stack, its table, bucket and user pool live there. Example below uses `us-east-1`, the template's default.)
@@ -48,6 +64,9 @@ cd infra && sam validate --lint && sam build && sam deploy
 
 ### 3. Load this season
 
+Before the real run, note what a re-run does: it adds what is missing and does not overwrite league, season, profile, pick, result or email rows already stored, so **a pick the commissioner deleted afterwards comes back on a re-run**, and an address already stored is kept (a different one in the file is reported as `emailsKept`, not applied). Duplicate or malformed addresses, or a playerId not in the roster, make it stop before writing anything.
+
+
 Make the emails file (outside the repo):
 
 ```bash
@@ -67,7 +86,7 @@ export AWS_REGION=us-east-1 TABLE_NAME=<TableName> IMAGES_BUCKET=<bucket name fr
 npm run api:import -- --emails ~/survivor-emails.json --results espn --headshots public
 ```
 
-It writes the league, season, 30 members, headshots (to `images/<id>/…`), 272 games, 210 picks and every final so far. It is safe to re-run (for example once an email is added, or ESPN was down for a week): it adds what is missing and never overwrites a pick, profile or result that is already there. Stop merging pick pull requests before this run; a pick that arrives afterwards is entered by the commissioner in the app, or the import run again.
+It writes the league, season, 30 members, headshots (to `images/<id>/…`), 272 games, 210 picks and every final so far. It can be run again (for example once an email is added, or ESPN was down for a week) under the rules above. Stop merging pick pull requests before this run; a pick that arrives afterwards is entered by the commissioner in the app, or the import run again.
 
 ### 4. Invite members (each gets their own account)
 
@@ -118,7 +137,7 @@ Re-run the "Deploy to GitHub Pages" workflow on `main`. Connected mode is never 
 
 ## Cost estimate (an estimate, not a bill)
 
-Assumptions: about 30 members, 18 weeks (about 4 months), each member opens the site about 20 times a week, about 8 API calls per visit, plus anonymous readers: roughly 100,000 to 200,000 API requests a season, under 50,000 a month. Rates are public us-east-1 list prices as remembered, **not checked against the live AWS price list**.
+Assumptions (friendly traffic only: this is **not** a bound against abuse, which is what M2 and the Budgets alert are for): about 30 members, 18 weeks (about 4 months), each member opens the site about 20 times a week, about 8 API calls per visit, plus anonymous readers: roughly 100,000 to 200,000 API requests a season, under 50,000 a month. Rates are public us-east-1 list prices as remembered, **not checked against the live AWS price list**.
 
 | Item | Arithmetic | Per month |
 |------|-----------|-----------|
@@ -140,6 +159,7 @@ Data transfer stays inside the 100 GB monthly free allowance. The table and buck
 - The sync function follows the league's current week and the one before; the import covers earlier weeks.
 - Lambda log groups have no retention in the template (a small, growing cost). Setting one is a change to `infra/`, which needs human review.
 - Members eliminated this season can sign in and read, but the server refuses their picks.
+- Tokens live in `sessionStorage`, so a member signs in again in each new tab (the price of not sharing tokens with other sites on the same `github.io` origin).
 - No shared password exists anywhere: each member has their own Cognito user. The site sends the member's **ID token** to the API, because a Cognito access token has no email claim and the first sign-in is linked by email.
 
 ## What was and was not verified (ZT-7)
@@ -148,9 +168,10 @@ Verified locally, with output kept in the pull request:
 
 - `sam validate --lint` (SAM CLI 1.175.0, installed with brew) passes on `infra/template.yaml`, and `sam build` succeeds on the bundled handlers.
 - The whole member journey passes against the real API code with an in-memory table, through the real browser adapters (`backend/src/e2e/memberFlow.test.ts`): own-account sign-in, pick, change before the deadline, hidden from members, visitors and the commissioner, refused after the deadline on the server clock, for a used team, a bye and an eliminated member, commissioner correction with a recorded reason, audit entries.
-- The season import (`backend/src/import/seasonImport.test.ts`): imported standings equal the standings computed from the same season file with the same pinned finals (3 alive, 27 eliminated), a second run overwrites nothing, no email exists in the source, headshot keys are rewritten to bucket keys, stale game ids are repointed.
+- The season import (`backend/src/import/seasonImport.test.ts`): imported standings equal the standings computed from the same season file with the same pinned finals (3 alive, 27 eliminated), a second run adds only what is missing (league, season, profiles, picks, results and stored emails are not overwritten; a deleted pick returns), duplicate or malformed emails are refused, no email exists in the source, headshot keys are rewritten to bucket keys, stale game ids are repointed.
 - A dry run of the import with live ESPN results (`--dry-run --results espn`): 0 unknown games, and the 3 members alive are the 3 on the published leaderboard.
 - The browser bundle builds in connected mode with sample variables.
-- Sign-out: Cognito's discovery document lacks an end-session endpoint, which would have made Sign out throw; fixed and tested against the real `oidc-client-ts`.
+- Sign-out: Cognito's discovery document lacks an end-session endpoint, which would have made Sign out throw. The code now derives the Hosted UI `/logout` endpoint and sends `client_id` and `logout_uri`; the test builds the real sign-out URL with `oidc-client-ts` and asserts it. That Cognito accepts that URL and ends its session is **not** verified.
+- Tokens are held in `sessionStorage` (test asserts nothing reaches `localStorage`).
 
 **Not verified (needs the account or a human):** `sam deploy` itself and the resources it creates; Cognito Hosted UI sign-in, the invitation email, and the first-sign-in password change; that API Gateway's JWT authorizer accepts the ID token (it validates `aud` against the app client, as AWS documents) and passes the `email` and `email_verified` claims; `DynamoStore` against real DynamoDB (all tests use the in-memory store; DynamoDB Local was not pulled); presigned headshot upload to a real bucket and the import's headshot upload; CORS preflight from the Pages origin; `verify-connected.sh` against a live API (its anonymous paths were wrong, now `/public/...`, still unrun); the scheduled sync on AWS; real cost. Step 5 above is the rehearsal that closes most of these before the published site changes.

@@ -23,10 +23,11 @@
  */
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { relative, resolve, sep } from 'node:path'
+import { resolve } from 'node:path'
 import { z } from 'zod'
 import { evaluateSeason } from '../src/domain/rules/engine'
 import { SeasonSnapshotSchema } from '../src/domain/models'
+import { isInside } from '../backend/src/import/paths'
 import { importSeason } from '../backend/src/import/seasonImport'
 import { LeagueRepo } from '../backend/src/lib/repo'
 import { MemoryStore, type TableStore } from '../backend/src/lib/store'
@@ -40,8 +41,15 @@ const value = (name: string): string | undefined => {
   return i >= 0 ? args[i + 1] : undefined
 }
 
-// npm runs scripts from the repository root; the bundle itself sits in node_modules/.tmp.
-const root = process.cwd()
+// The bundle sits in node_modules/.tmp, so the repository is found through git,
+// not from this file's location (and not by assuming the working directory).
+const root = (() => {
+  try {
+    return execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
+  } catch {
+    return process.cwd()
+  }
+})()
 const source = SeasonSnapshotSchema.parse(
   JSON.parse(readFileSync(resolve(root, 'src/data/demo/fixtures/demo-season.json'), 'utf8')),
 )
@@ -56,8 +64,7 @@ if (flag('emails-template')) {
 function readEmails(path: string | undefined): Record<string, string> {
   if (!path) return {}
   const full = resolve(process.cwd(), path)
-  const inside = !relative(root, full).startsWith('..') && !relative(root, full).startsWith(sep)
-  if (inside) {
+  if (isInside(root, full)) {
     let ignored = false
     try {
       execFileSync('git', ['check-ignore', '-q', full], { cwd: root })
@@ -72,7 +79,15 @@ function readEmails(path: string | undefined): Record<string, string> {
       process.exit(2)
     }
   }
-  return z.record(z.string(), z.string()).parse(JSON.parse(readFileSync(full, 'utf8')))
+  try {
+    return z.record(z.string(), z.string()).parse(JSON.parse(readFileSync(full, 'utf8')))
+  } catch {
+    // Say nothing about the contents: they are addresses.
+    console.error(
+      `Could not read ${path}: it must be a JSON object of { "<playerId>": "<email>" }.`,
+    )
+    process.exit(2)
+  }
 }
 
 const dryRun = flag('dry-run')

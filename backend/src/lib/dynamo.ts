@@ -86,14 +86,43 @@ export class DynamoStore implements TableStore {
   }
 
   async batchGet(keys: Array<{ PK: string; SK: string }>): Promise<Item[]> {
-    const out: Item[] = []
-    for (let i = 0; i < keys.length; i += 100) {
-      const chunk = keys.slice(i, i + 100)
+    return batchGetAll(async (chunk) => {
       const r = await this.doc.send(
         new BatchGetCommand({ RequestItems: { [this.tableName]: { Keys: chunk } } }),
       )
-      out.push(...((r.Responses?.[this.tableName] as Item[] | undefined) ?? []))
-    }
-    return out
+      return {
+        items: (r.Responses?.[this.tableName] as Item[] | undefined) ?? [],
+        unprocessed: (r.UnprocessedKeys?.[this.tableName]?.Keys ?? []) as Array<{
+          PK: string
+          SK: string
+        }>,
+      }
+    }, keys)
   }
+}
+
+type Key = { PK: string; SK: string }
+
+/**
+ * BatchGetItem may hand back UnprocessedKeys (throttling, response size limit)
+ * with a 200: they have to be asked for again or rows silently go missing.
+ * Retries with a short backoff; gives up loudly rather than return a partial set.
+ */
+export async function batchGetAll(
+  fetchChunk: (keys: Key[]) => Promise<{ items: Item[]; unprocessed: Key[] }>,
+  keys: Key[],
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+): Promise<Item[]> {
+  const out: Item[] = []
+  for (let i = 0; i < keys.length; i += 100) {
+    let pending = keys.slice(i, i + 100)
+    for (let attempt = 0; pending.length > 0; attempt++) {
+      if (attempt >= 6) throw new Error(`DynamoDB left ${pending.length} keys unprocessed`)
+      if (attempt > 0) await sleep(50 * 2 ** attempt)
+      const r = await fetchChunk(pending)
+      out.push(...r.items)
+      pending = r.unprocessed
+    }
+  }
+  return out
 }

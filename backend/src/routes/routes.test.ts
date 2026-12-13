@@ -267,6 +267,24 @@ describe('PUT /seasons/:id/picks/:week (player)', () => {
   })
 })
 
+describe('one email, one member', () => {
+  it('POST /members refuses an address another member already has', async () => {
+    const h = await createHarness(baseSnapshot(), NOW)
+    const commish = { sub: 'sub-c', email: 'commish@example.com' }
+    const clash = await h.call('POST', '/seasons/season-1/members', {
+      ...commish,
+      body: { displayName: 'Ann Two', email: 'Ann@Example.com' },
+    })
+    expect(clash.status).toBe(409)
+    expect(clash.body.code).toBe('EMAIL_IN_USE')
+    const ok = await h.call('POST', '/seasons/season-1/members', {
+      ...commish,
+      body: { displayName: 'Dee', email: 'dee@example.com' },
+    })
+    expect(ok.status).toBe(201)
+  })
+})
+
 describe('commissioner routes', () => {
   let h: Harness
   const commish = { sub: 'sub-c', email: 'commish@example.com' }

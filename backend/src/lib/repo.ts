@@ -137,13 +137,24 @@ export class LeagueRepo {
     return rows.map((i) => PlayerProfileSchema.parse(strip(i)))
   }
 
-  async findPlayerByEmail(email: string, candidates: string[]): Promise<string | null> {
-    if (candidates.length === 0) return null
+  /** Every candidate whose profile carries this email (trimmed, case-insensitive). */
+  async playersWithEmail(email: string, candidates: string[]): Promise<string[]> {
+    if (candidates.length === 0) return []
     const rows = await this.store.batchGet(candidates.map((id) => K.profile(id)))
-    const hit = rows.find(
-      (r) => typeof r.email === 'string' && r.email.toLowerCase() === email.toLowerCase(),
-    )
-    return hit ? String(hit.playerId) : null
+    const wanted = email.trim().toLowerCase()
+    return rows
+      .filter((r) => typeof r.email === 'string' && r.email.trim().toLowerCase() === wanted)
+      .map((r) => String(r.playerId))
+  }
+
+  /**
+   * The member whose profile carries this email, or null. Two profiles sharing an
+   * address is ambiguous, and linking a sign-in to whichever one the table
+   * returned first would be permanent and arbitrary, so that also gives null.
+   */
+  async findPlayerByEmail(email: string, candidates: string[]): Promise<string | null> {
+    const hits = await this.playersWithEmail(email, candidates)
+    return hits.length === 1 ? hits[0]! : null
   }
 
   async getUserLink(sub: string): Promise<string | null> {

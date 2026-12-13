@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { WebStorageStateStore } from 'oidc-client-ts'
 import type { Actor, AuthService, Session } from '../interfaces'
 import type { HttpClient } from './http'
 
@@ -22,6 +23,39 @@ const MeSchema = z.object({
   displayName: z.string(),
   isCommissioner: z.boolean(),
 })
+
+/**
+ * Settings for the OIDC client. Tokens live in sessionStorage, never
+ * localStorage: GitHub Pages serves every project site of an owner from one
+ * origin (owner.github.io), and localStorage is shared by all of them, so any
+ * other site on that origin could read the ID, access and refresh tokens.
+ * sessionStorage is per tab, so a member signs in again in a new tab.
+ */
+export function buildOidcSettings(
+  options: Pick<OidcOptions, 'authority' | 'clientId' | 'redirectUri'>,
+  oidc: { WebStorageStateStore: typeof WebStorageStateStore },
+  win: { sessionStorage: Storage },
+) {
+  return {
+    authority: options.authority,
+    client_id: options.clientId,
+    redirect_uri: options.redirectUri,
+    post_logout_redirect_uri: options.redirectUri,
+    response_type: 'code',
+    scope: 'openid email profile',
+    automaticSilentRenew: true,
+    userStore: new oidc.WebStorageStateStore({ store: win.sessionStorage }),
+  } as const
+}
+
+/**
+ * Cognito's /logout needs client_id and logout_uri. oidc-client-ts leaves
+ * client_id out of the sign-out URL when it sends id_token_hint, so both are
+ * passed explicitly.
+ */
+export function cognitoLogoutParams(clientId: string, redirectUri: string): Record<string, string> {
+  return { client_id: clientId, logout_uri: redirectUri }
+}
 
 /**
  * Cognito's OIDC discovery document has no end_session_endpoint, so
@@ -68,16 +102,9 @@ export function createOidcAuth(
   const getManager = async (): Promise<UserManagerLike> => {
     if (manager) return manager
     const oidc = await import('oidc-client-ts')
-    manager = new oidc.UserManager({
-      authority: options.authority,
-      client_id: options.clientId,
-      redirect_uri: options.redirectUri,
-      post_logout_redirect_uri: options.redirectUri,
-      response_type: 'code',
-      scope: 'openid email profile',
-      automaticSilentRenew: true,
-      userStore: new oidc.WebStorageStateStore({ store: window.localStorage }),
-    }) as unknown as UserManagerLike
+    manager = new oidc.UserManager(
+      buildOidcSettings(options, oidc, window),
+    ) as unknown as UserManagerLike
     manager.events.addUserLoaded(() => void refreshSession())
     manager.events.addUserUnloaded(() => {
       session = null
@@ -126,8 +153,9 @@ export function createOidcAuth(
       const m = await getManager()
       // The metadata object is cached by the library, so fixing it in place sticks.
       withCognitoLogout(await m.metadataService.getMetadata())
-      // Cognito's /logout wants logout_uri (it ignores the standard post_logout_redirect_uri).
-      await m.signoutRedirect({ extraQueryParams: { logout_uri: options.redirectUri } })
+      await m.signoutRedirect({
+        extraQueryParams: cognitoLogoutParams(options.clientId, options.redirectUri),
+      })
     },
     async handleCallback() {
       const params = new URLSearchParams(window.location.search)
