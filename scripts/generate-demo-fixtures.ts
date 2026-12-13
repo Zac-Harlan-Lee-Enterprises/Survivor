@@ -108,7 +108,7 @@ const PEOPLE: Person[] = [
  * [team, outcome] or [team, outcome, submittedAt].
  *
  * Outcomes are informational only: real results come from the provider. The
- * third element is the REAL moment the pick reached the commissioner, used
+ * third element is when the pick was recorded, used
  * where it is known. Without it a plausible time is derived from kickoff,
  * which is fine for a backfilled week but wrong for a week whose deadline has
  * a real answer.
@@ -120,18 +120,11 @@ type Story = Record<string, Record<number, StoryEntry | null>>
 /**
  * Picks exactly as supplied. Every outcome is pending: no result is invented.
  *
- * Week 1 was imported from the commissioner's spreadsheet. Weeks 2 and 3 were
- * collected over Teams and Outlook and transcribed, so those carry their real
- * submission date. Week 3 is partial: it is what had arrived by Thursday
- * morning, ahead of the 7:10 PM lock.
+ * Week 1 was imported from the commissioner's spreadsheet; later weeks were
+ * collected by the commissioner and carry the date each pick was recorded.
  *
  * `2: null` means asked and silent by the deadline — a different fact from
- * unrecorded, and the one that costs a life. Jared Marks and Tina Bush stand
- * that way for week 2: their picks reached the commissioner on Friday morning,
- * after the 7:10 PM Thursday lock and after Detroit at Buffalo had been played,
- * so they are misses. Recording them would have handed two people a choice the
- * other twenty-seven did not get — the opener's result was already public.
- * Craig Mowers is the third miss, and a simpler one: he sent no week 2 pick.
+ * unrecorded, and the one that costs a life.
  */
 const STORY: Story = {
   'maya-israel': { 1: ['JAX', 'P'], 2: ['BAL', 'P', '2026-09-15T15:00:00.000Z'], 3: ['KC', 'P', '2026-09-22T15:00:00.000Z'], 4: ['MIN', 'P', '2026-10-01T15:00:00.000Z'], 5: ['DAL', 'P', '2026-10-07T03:22:35.000Z'], 6: ['NE', 'P', '2026-10-14T12:55:49.000Z'], 7: ['HOU', 'P', '2026-10-21T03:16:12.000Z'] },
@@ -167,8 +160,7 @@ const STORY: Story = {
   'phyllis-collins': { 1: ['SEA', 'P'], 2: ['BUF', 'P', '2026-09-17T15:00:00.000Z'], 3: ['GB', 'P', '2026-09-24T15:00:00.000Z'], 4: ['PIT', 'P', '2026-10-01T15:00:00.000Z'], 5: ['DAL', 'P', '2026-10-08T22:22:13.000Z'] },
   'wesley-childers': { 1: ['DET', 'P'], 2: ['SF', 'P', '2026-09-17T15:00:00.000Z'], 3: ['KC', 'P', '2026-09-24T15:00:00.000Z'], 4: ['BAL', 'P', '2026-10-01T15:00:00.000Z'], 5: ['DAL', 'P', '2026-10-08T19:38:22.000Z'] },
   'tina-bush': { 1: ['DET', 'P'], 2: null, 3: ['KC', 'P', '2026-09-24T15:00:00.000Z'], 4: ['BUF', 'P', '2026-10-01T15:00:00.000Z'], 5: ['NE', 'P', '2026-10-08T22:06:29.000Z'], 6: ['LAR', 'P', '2026-10-15T21:40:19.000Z'] },
-  // Seventh player on the Chargers. Sent nothing for week 2, so it is a miss
-  // of the plain kind: no late answer to weigh, just silence at the lock.
+  // Seventh player on the Chargers. No week 2 pick was recorded by the lock.
   'craig-mowers': { 1: ['LAC', 'P'], 2: null, 3: ['KC', 'P', '2026-09-22T15:00:00.000Z'], 4: ['CHI', 'P', '2026-10-01T15:00:00.000Z'], 5: ['DAL', 'P', '2026-10-05T13:34:26.000Z'] },
   'zac-harlan': { 1: ['LAC', 'P'], 2: ['SF', 'P', '2026-09-17T15:00:00.000Z'], 3: ['KC', 'P', '2026-09-24T15:00:00.000Z'], 4: ['BAL', 'P', '2026-10-01T15:00:00.000Z'], 5: ['DAL', 'P', '2026-10-07T11:34:29.000Z'], 6: ['LAR', 'P', '2026-10-15T12:17:31.000Z'] },
 }
@@ -294,7 +286,7 @@ for (const [playerId, story] of Object.entries(STORY)) {
       updatedAt: submittedAt,
       version: 1,
       // Week 1 came from the spreadsheet import; later weeks were collected by
-      // the commissioner over Teams and Outlook, not entered by players.
+      // the commissioner, not entered by players.
       source: week === 1 ? 'import' : 'commissioner',
     })
   }
