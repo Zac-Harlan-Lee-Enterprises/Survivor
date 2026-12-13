@@ -351,7 +351,10 @@ function buildSnapshot(picks: Pick[], hiddenPicks: Array<{ playerId: string; wee
 const snapshot: SeasonSnapshot = assemble(picks, hiddenPicks)
 
 // The guard: fail loudly rather than write a fixture that shows a sealed pick.
-const early = findEarlyPicks(snapshot, now)
+// The final guard uses the real clock whenever the real fixture is being written.
+// (An injected clock exists only for runs that write elsewhere. A Date shim through
+// NODE_OPTIONS is out of scope.)
+const early = findEarlyPicks(snapshot, writesRealFixture ? new Date() : now)
 if (early.length > 0) {
   console.error(`SEAL GUARD: ${describeEarlyPicks(early)}`)
   process.exit(1)

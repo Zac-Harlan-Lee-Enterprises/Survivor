@@ -9,6 +9,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import {
   SeasonSnapshotSchema,
+  canonicalFixtureText,
   describeEarlyPicks,
   findEarlyPicks,
   unlockedWeeks,
@@ -25,7 +26,15 @@ function jsFiles(dir: string): string[] {
 
 const now = new Date()
 const fixturePath = resolve(process.cwd(), 'src/data/demo/fixtures/demo-season.json')
-const snapshot = SeasonSnapshotSchema.parse(JSON.parse(readFileSync(fixturePath, 'utf8')))
+const rawFixture = readFileSync(fixturePath, 'utf8')
+if (canonicalFixtureText(rawFixture) !== rawFixture) {
+  console.error(
+    'SEAL GUARD (fixture): demo-season.json is not exactly what the generator writes. ' +
+      'It carries a key or value the schema would strip but the bundle would ship. Run: npm run fixtures:generate',
+  )
+  process.exit(1)
+}
+const snapshot = SeasonSnapshotSchema.parse(JSON.parse(rawFixture))
 
 const early = findEarlyPicks(snapshot, now)
 if (early.length > 0) {

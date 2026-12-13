@@ -2,7 +2,12 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { SeasonSnapshotSchema, unlockedWeeks } from '../../src/domain'
+import {
+  NFL_TEAMS,
+  SeasonSnapshotSchema,
+  canonicalFixtureText,
+  unlockedWeeks,
+} from '../../src/domain'
 import { STORY, isSealed } from '../../scripts/story'
 
 /**
@@ -47,7 +52,46 @@ describe('STORY entries are well formed', () => {
   })
 })
 
-describe('no per-pick test names a team for an open week', () => {
+const teamWords = NFL_TEAMS.flatMap((t) => [t.location, t.name]).filter((w) => w.length > 3)
+const teamNameRe = new RegExp(`\\b(${[...new Set(teamWords)].join('|')})\\b`)
+const teamIdRe = /['"`][A-Z]{2,3}['"`]/
+const pickWordRe = /\b(pick|picks|picked|chose|took|selected|survivor)\b/i
+const lockWordRe = /\b(lock|locks|deadline|kick|kicks)\b/i
+/**
+ * A mention of an open week that sits near a team: a game id of that week (a
+ * team is in it), a quoted team id within 250 characters (any line, so a pair
+ * split across lines is found), or a full team name within 60 characters of a
+ * pick word and no lock or kickoff word (so "the week 15 lock ... San Francisco"
+ * is not a pick). A heuristic on text; the data checks above are exact.
+ */
+function pairsOpenWeekWithTeam(text: string): Array<{ week: number; at: number }> {
+  const out: Array<{ week: number; at: number }> = []
+  for (const w of open.keys()) {
+    const gameId = new RegExp(`\\d{4}-w0*${w}-[A-Z]`, 'g')
+    for (const m of text.matchAll(gameId)) {
+      // A schedule fact is public; a game id is a pick when it is a gameId / teamId value or sits by a pick word.
+      const near = text.slice(Math.max(0, m.index - 120), m.index + 120)
+      if (/gameId|teamId|\bpick(s|ed)?\b/i.test(near) && !lockWordRe.test(near)) {
+        out.push({ week: w, at: m.index })
+      }
+    }
+    const ref = new RegExp(`\\bweek\\W{0,3}${w}\\b|\\bwk\\W{0,3}${w}\\b`, 'gi')
+    for (const m of text.matchAll(ref)) {
+      const wide = text.slice(Math.max(0, m.index - 250), m.index + 250)
+      const tight = text.slice(Math.max(0, m.index - 60), m.index + 60)
+      if (
+        teamIdRe.test(wide) ||
+        (teamNameRe.test(tight) && pickWordRe.test(tight) && !lockWordRe.test(tight))
+      ) {
+        out.push({ week: w, at: m.index })
+      }
+    }
+  }
+  return out
+}
+const lineOf = (text: string, at: number) => text.slice(0, at).split('\n').length
+
+describe('no source text pairs an open week with a team', () => {
   const SKIP = /(sealed|storySeal|generator|sealScan)\.test\.ts$/
   const files = (dir: string): string[] =>
     readdirSync(dir).flatMap((n) => {
@@ -55,23 +99,61 @@ describe('no per-pick test names a team for an open week', () => {
       if (statSync(f).isDirectory()) return n === 'fixtures' ? [] : files(f)
       return /\.test\.tsx?$/.test(n) && !SKIP.test(n) ? [f] : []
     })
-  it('no line pairs an open week with a quoted team id', () => {
+  it('no test pairs an open week with a team id, a game id or a team name', () => {
     const bad: string[] = []
     for (const f of [...files('src'), ...files('tests/unit')]) {
-      readFileSync(f, 'utf8')
-        .split('\n')
-        .forEach((line, i) => {
-          for (const w of open.keys()) {
-            if (
-              new RegExp(`\\bweek\\W{0,3}${w}\\b`, 'i').test(line) &&
-              /['"][A-Z]{2,3}['"]/.test(line)
-            ) {
-              bad.push(`${f}:${i + 1}`)
-            }
-          }
-        })
+      const text = readFileSync(f, 'utf8')
+      for (const w of pairsOpenWeekWithTeam(text))
+        bad.push(`${f}:${lineOf(text, w.at)} (week ${w.week})`)
     }
-    expect(bad, `a test names a team for an open week: ${bad.join(', ')}`).toEqual([])
+    expect(bad, `a test names a team near an open week: ${bad.join(', ')}`).toEqual([])
+  })
+
+  it('story.ts, comments included, has no entry shaped like a pick for an open week', () => {
+    const text = readFileSync('scripts/story.ts', 'utf8')
+    const bad: string[] = []
+    for (const w of open.keys()) {
+      // `15: ['GB', ...]` or `15: [` anywhere, even inside a comment; sealed entries are `15: sealed(`.
+      for (const m of text.matchAll(new RegExp(`\\b${w}\\s*:\\s*\\[`, 'g'))) {
+        bad.push(`scripts/story.ts:${lineOf(text, m.index)} (week ${w})`)
+      }
+    }
+    for (const w of pairsOpenWeekWithTeam(text)) bad.push(`scripts/story.ts:${lineOf(text, w.at)}`)
+    expect(bad).toEqual([])
+  })
+
+  it('the window scan itself catches a split-line pair, a game id, a team name and a comment', () => {
+    const open15 = [...open.keys()][0]
+    expect(open15).toBeDefined()
+    const cases = [
+      `expect(pick).toMatchObject({\n  week: ${open15},\n  teamId:\n    'GB',\n})`,
+      `gameId: '2026-w${open15}-GB-at-CHI'`,
+      `// week ${open15}: she took the Packers`,
+      `  // ${open15}: ['GB', 'P'],`,
+    ]
+    for (const c of cases) {
+      const hit = pairsOpenWeekWithTeam(c).length > 0
+      const asStory = new RegExp(`\\b${open15}\\s*:\\s*\\[`).test(c)
+      expect(hit || asStory, c).toBe(true)
+    }
+  })
+})
+
+describe('the raw fixture is exactly what the generator writes', () => {
+  const raw = readFileSync('src/data/demo/fixtures/demo-season.json', 'utf8')
+  it('equals the canonical text (nothing the schema would strip but the bundle ships)', () => {
+    expect(canonicalFixtureText(raw)).toBe(raw)
+  })
+  it('FAILS for a planted unknown field on a stub, a new top-level key, and a blob', () => {
+    const base = JSON.parse(raw)
+    const stub = structuredClone(base)
+    stub.hiddenPicks.push({ playerId: 'x', week: 15, teamId: 'GB' })
+    const topLevel = { ...structuredClone(base), extra: { teamId: 'GB' } }
+    const blob = { ...structuredClone(base), note: Buffer.from('15 GB').toString('base64') }
+    for (const planted of [stub, topLevel, blob]) {
+      const text = JSON.stringify(planted, null, 2) + '\n'
+      expect(canonicalFixtureText(text)).not.toBe(text)
+    }
   })
 })
 
