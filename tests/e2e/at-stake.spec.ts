@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { COMMISSIONER, PLAYER, resetDemo, setDemoClock, signInAs } from './helpers'
-import { FINALS, gamesById, nameOf, picksIn, season } from '../unit/seasonFacts'
+import { FINALS, eliminatedWeekOf, gamesById, nameOf, picksIn, season } from '../unit/seasonFacts'
 
 /**
  * Week 14, Sunday morning and afternoon: three survivors, picks locked, and the
@@ -218,9 +218,25 @@ test.describe('the graveyard on the league home', () => {
     )
     const total = (await graves.getByRole('img', { name: /^Headstone of/ }).count()) as number
     expect(total).toBeGreaterThan(10)
-    // Nobody died this week, so the latest row stands in for Death; everyone else is small.
-    await expect(graves.locator('[data-funeral]')).toHaveCount(3)
-    await expect(graves.locator('[data-grave-marker]')).toHaveCount(total - 3)
+    // Nobody died this week, so the dead of the latest week anyone did (week 12) stand
+    // in for Death, and only they; everyone else is small.
+    const latest = season.profiles.filter((p) => eliminatedWeekOf(p.playerId, 13) === 12).length
+    expect(latest).toBeGreaterThan(0)
+    await expect(graves.locator('[data-funeral]')).toHaveCount(latest)
+    await expect(graves.locator('[data-grave-marker]')).toHaveCount(total - latest)
+    // Every small grave is a person: their picture and their full name, never clipped.
+    const markers = graves.locator('[data-grave-marker]')
+    await expect(markers.getByRole('img', { name: /^Headshot of / })).toHaveCount(total - latest)
+    for (const marker of await markers.all()) {
+      const name = ((await marker.getAttribute('aria-label')) ?? '').replace(/, eliminated.*$/, '')
+      expect(name).toContain(' ')
+      await expect(marker.locator('[data-grave-name]')).toHaveText(name)
+    }
+    // A string, like the other in-page checks here, so the spec needs no DOM types.
+    const clipped = await page.evaluate(
+      `[...document.querySelectorAll('[data-grave-marker] [data-grave-name]')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).length`,
+    )
+    expect(clipped, 'a name on a small grave is clipped').toBe(0)
     const link = graves.getByRole('link', { name: /pay respects/i })
     await expect(link).toHaveAttribute('href', /#\/leaderboard#graveyard$/)
     // The whole league home is no longer thousands of pixels of graves.
