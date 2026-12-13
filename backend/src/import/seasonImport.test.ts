@@ -323,15 +323,15 @@ describe('season import', () => {
 
   it('a run that dies halfway leaves no league to serve, and a second run completes it', async () => {
     const repo = new LeagueRepo(new MemoryStore())
-    const real = repo.savePick.bind(repo)
+    const real = repo.importPick.bind(repo)
     let n = 0
-    repo.savePick = async (p, prev) => {
+    repo.importPick = async (p) => {
       if (++n === 5) throw new Error('boom')
-      return real(p, prev)
+      return real(p)
     }
     await expect(importSeason(repo, fixture, base)).rejects.toThrow('boom')
     expect(await repo.getLeague('league')).toBeNull()
-    repo.savePick = real
+    repo.importPick = real
     await importSeason(repo, fixture, base)
     expect(await repo.getLeague('league')).not.toBeNull()
     expect((await repo.listPicks('2026')).length).toBe(fixture.picks.length)
@@ -358,7 +358,8 @@ describe('season import', () => {
   })
 
   it('refuses ids that could collide with key prefixes, and a source with overrides or a decision', async () => {
-    const repo = new LeagueRepo(new MemoryStore())
+    const store = new MemoryStore()
+    const repo = new LeagueRepo(store)
     await expect(importSeason(repo, fixture, { ...base, seasonId: '2026#x' })).rejects.toThrow(
       /ids may only/,
     )
@@ -374,9 +375,80 @@ describe('season import', () => {
     await expect(
       importSeason(repo, { ...fixture, hiddenPicks: [{ playerId: 'ann', week: 1 }] }, base),
     ).rejects.toThrow(/sealed picks/)
-    expect(await repo.getSeason('league', '2026')).toBeNull()
     await expect(
       importSeason(repo, { ...fixture, gameOverrides: [{ gameId: 'x' } as never] }, base),
     ).rejects.toThrow(/does not carry/)
+    // Every refusal happens before the first write: the table is still empty.
+    expect(store.size()).toBe(0)
+  })
+
+  it('a run that dies between the two rows of the season or league is repaired by the next run', async () => {
+    for (const index of [K.seasonIndex('2026'), K.leagueIndex('league')]) {
+      const store = new MemoryStore()
+      const repo = new LeagueRepo(store)
+      const real = store.put.bind(store)
+      store.put = async (item, opts) => {
+        if (item.PK === index.PK && item.SK === index.SK) throw new Error('boom')
+        return real(item, opts)
+      }
+      await expect(importSeason(repo, fixture, base)).rejects.toThrow('boom')
+      store.put = real
+      await importSeason(repo, fixture, base)
+      expect(await repo.findSeason('2026')).not.toBeNull()
+      expect((await repo.listLeagues()).map((l) => l.id)).toEqual(['league'])
+    }
+  })
+
+  it('never overwrites a week, the league or the season even when the import reads stale data', async () => {
+    const repo = new LeagueRepo(new MemoryStore())
+    await importSeason(repo, fixture, base)
+    const w = (await repo.listWeeks(2026)).find((x) => x.week === 3)!
+    await repo.putWeek({ ...w, byeTeamIds: ['KC'], source: 'manual' })
+    const league = (await repo.getLeague('league'))!
+    await repo.putLeague({ ...league, name: 'Renamed' })
+    const season = (await repo.getSeason('league', '2026'))!
+    await repo.putSeason({ ...season, status: 'complete' })
+    // Every existence check the import could make says "nothing there".
+    repo.listWeeks = async () => []
+    repo.getLeague = async () => null
+    repo.getSeason = async () => null
+    await importSeason(repo, fixture, base)
+    expect(
+      (await new LeagueRepo(repo['store']).listWeeks(2026)).find((x) => x.week === 3),
+    ).toMatchObject({
+      byeTeamIds: ['KC'],
+      source: 'manual',
+    })
+    const fresh = new LeagueRepo(repo['store'])
+    expect((await fresh.getLeague('league'))!.name).toBe('Renamed')
+    expect((await fresh.getSeason('league', '2026'))!.status).toBe('complete')
+  })
+
+  it('a crash after the headshot marker and before the image row cannot bring a removed photo back', async () => {
+    const store = new MemoryStore()
+    const repo = new LeagueRepo(store)
+    const real = repo.putImage.bind(repo)
+    repo.putImage = async () => {
+      throw new Error('boom')
+    }
+    await expect(importSeason(repo, fixture, base)).rejects.toThrow('boom')
+    expect(await repo.imageWasImported('maya-israel', 'img-maya-israel')).toBe(true)
+    repo.putImage = real
+    await importSeason(repo, fixture, base)
+    expect(await repo.listImages(['maya-israel'])).toEqual([])
+  })
+
+  it('a pick deleted just before a re-import does not come back, even if the import misses the tombstone', async () => {
+    const repo = new LeagueRepo(new MemoryStore())
+    await importSeason(repo, fixture, base)
+    const gone = fixture.picks[0]!
+    await repo.deletePick('2026', gone.playerId, gone.week, AT)
+    repo.isPickDeleted = async () => false // a stale read of the tombstone
+    await importSeason(repo, fixture, base)
+    expect(
+      (await repo.listPicks('2026')).some(
+        (x) => x.playerId === gone.playerId && x.week === gone.week,
+      ),
+    ).toBe(false)
   })
 })

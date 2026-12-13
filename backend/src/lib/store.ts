@@ -20,6 +20,12 @@ export interface PutOptions {
   ifNotExists?: boolean
   /** Only write when item[attr] equals value (optimistic concurrency). */
   ifEquals?: { attr: string; value: unknown }
+  /**
+   * Only write when NO item exists at this other key, checked in the same atomic
+   * write (DynamoDB: a transaction with a ConditionCheck). Used so a tombstone and
+   * the row it guards cannot be raced.
+   */
+  unlessExists?: { PK: string; SK: string }
 }
 
 export interface QueryOptions {
@@ -51,6 +57,11 @@ export class MemoryStore implements TableStore {
   async put(item: Item, options: PutOptions = {}): Promise<void> {
     const existing = this.items.get(this.key(item.PK, item.SK))
     if (options.ifNotExists && existing) throw new ConditionFailed()
+    if (
+      options.unlessExists &&
+      this.items.has(this.key(options.unlessExists.PK, options.unlessExists.SK))
+    )
+      throw new ConditionFailed()
     if (options.ifEquals) {
       if (!existing) throw new ConditionFailed()
       if (existing[options.ifEquals.attr] !== options.ifEquals.value) throw new ConditionFailed()

@@ -26,7 +26,7 @@ import {
   type SeasonSnapshot,
 } from '@domain/index'
 import { K } from './keys'
-import type { Item, TableStore } from './store'
+import { ConditionFailed, type Item, type PutOptions, type TableStore } from './store'
 
 /**
  * Typed access on top of the single table. Every read validates with the
@@ -68,6 +68,15 @@ export class LeagueRepo {
     await this.store.put({ ...K.leagueIndex(league.id), leagueId: league.id })
   }
 
+  /**
+   * Writes the league row and its index row, each only if absent, and ALWAYS tries
+   * both, so a run that died between the two is repaired by the next one.
+   */
+  async putLeagueIfAbsent(league: League): Promise<void> {
+    await this.putIfAbsent({ ...K.league(league.id), ...league })
+    await this.putIfAbsent({ ...K.leagueIndex(league.id), leagueId: league.id })
+  }
+
   async getSeason(leagueId: string, seasonId: string): Promise<Season | null> {
     const { PK, SK } = K.season(leagueId, seasonId)
     const item = await this.store.get(PK, SK)
@@ -77,6 +86,20 @@ export class LeagueRepo {
   async putSeason(season: Season): Promise<void> {
     await this.store.put({ ...K.season(season.leagueId, season.id), ...season })
     await this.store.put({ ...K.seasonIndex(season.id), leagueId: season.leagueId })
+  }
+
+  /** As putLeagueIfAbsent, for the season row and its SEASONS index row. */
+  async putSeasonIfAbsent(season: Season): Promise<void> {
+    await this.putIfAbsent({ ...K.season(season.leagueId, season.id), ...season })
+    await this.putIfAbsent({ ...K.seasonIndex(season.id), leagueId: season.leagueId })
+  }
+
+  private async putIfAbsent(item: Item, options: PutOptions = {}): Promise<void> {
+    try {
+      await this.store.put(item, { ...options, ifNotExists: true })
+    } catch (err) {
+      if (!(err instanceof ConditionFailed)) throw err
+    }
   }
 
   /** Seasons are addressed by id alone from the API; the index row finds the league. */
@@ -211,6 +234,19 @@ export class LeagueRepo {
       )
   }
 
+  /**
+   * The import's pick write: only if no pick exists AND no tombstone exists, in one
+   * atomic write. Throws ConditionFailed for either; a re-import right after a
+   * delete therefore cannot bring the pick back, even on a stale read.
+   */
+  async importPick(pick: Pick): Promise<void> {
+    const key = K.pick(pick.seasonId, pick.playerId, pick.week)
+    await this.store.put(
+      { ...key, ...pick },
+      { ifNotExists: true, unlessExists: K.pickDeleted(pick.seasonId, pick.playerId, pick.week) },
+    )
+  }
+
   /** Unconditional write for commissioner corrections and imports. */
   async forcePick(pick: Pick): Promise<void> {
     await this.store.put({ ...K.pick(pick.seasonId, pick.playerId, pick.week), ...pick })
@@ -299,6 +335,11 @@ export class LeagueRepo {
 
   async putWeek(w: NFLWeek): Promise<void> {
     await this.store.put({ ...K.week(w.seasonYear, w.week), ...w })
+  }
+
+  /** The import's write: never replaces a week the provider or commissioner has written. */
+  async putWeekIfAbsent(w: NFLWeek): Promise<void> {
+    await this.putIfAbsent({ ...K.week(w.seasonYear, w.week), ...w })
   }
 
   async listGames(year: number, week?: number): Promise<NFLGame[]> {

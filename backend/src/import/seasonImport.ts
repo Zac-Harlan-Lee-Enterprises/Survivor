@@ -147,6 +147,9 @@ export async function importSeason(
     if (await repo.imageWasImported(image.playerId, image.id)) continue
     // Only uploaded photos move to the bucket; the built-in SVG avatar is not one.
     if (image.contentType === 'image/svg+xml') continue
+    // The "imported once" marker goes FIRST: a crash after it loses a photo (upload it by
+    // hand), a crash before it would let a member's later removal be undone by a re-run.
+    await repo.markImageImported(image.playerId, image.id, options.at)
     const stored: PlayerImage = { ...image, variants: { ...image.variants } }
     for (const variant of ['thumb', 'medium'] as const) {
       const key = imageKey(image.id, variant, image.contentType)
@@ -161,13 +164,12 @@ export async function importSeason(
       stored.variants[variant] = key
     }
     await repo.putImage(stored)
-    await repo.markImageImported(image.playerId, image.id, options.at)
     const profile = await repo.getProfile(image.playerId)
     if (profile && !profile.imageId) await repo.putProfile({ ...profile, imageId: image.id })
   }
 
-  const haveWeeks = new Set((await repo.listWeeks(source.season.year)).map((w) => w.week))
-  for (const w of source.weeks) if (!haveWeeks.has(w.week)) await repo.putWeek(w)
+  // If absent, atomically: a week the provider or commissioner wrote meanwhile is kept.
+  for (const w of source.weeks) await repo.putWeekIfAbsent(w)
   for (const g of source.games) {
     const there = await repo.getGame(g.seasonYear, g.week, g.id)
     if (there) report.gamesAlreadyThere += 1
@@ -197,19 +199,21 @@ export async function importSeason(
     if (game && game.id !== p.gameId) report.picksRepointed += 1
     try {
       // If-not-exists: a pick that appears between the read above and this write wins.
-      await repo.savePick({ ...p, leagueId, seasonId, gameId: game?.id ?? p.gameId }, null)
+      await repo.importPick({ ...p, leagueId, seasonId, gameId: game?.id ?? p.gameId })
     } catch (err) {
       if (!(err instanceof ConditionFailed)) throw err
-      report.picksAlreadyThere += 1
+      // Either a pick appeared, or the tombstone did (a delete raced this write).
+      if (await repo.isPickDeleted(seasonId, p.playerId, p.week)) report.picksDeleted += 1
+      else report.picksAlreadyThere += 1
     }
   }
 
-  // Last, so a run that stops early leaves no league for the API to serve. Written once;
-  // the commissioner may change both afterwards.
-  if (!(await repo.getSeason(leagueId, seasonId)))
-    await repo.putSeason({ ...source.season, id: seasonId, leagueId })
-  if (!(await repo.getLeague(leagueId)))
-    await repo.putLeague({ ...source.league, id: leagueId, currentSeasonId: seasonId })
+  // Last, so a run that stops early leaves no league for the API to serve. Each row
+  // (the league, the season, and each one's index row) is written only if absent, on its
+  // own, so a re-run repairs a pair that was cut in half and never overwrites a
+  // commissioner's change, even on a stale read.
+  await repo.putSeasonIfAbsent({ ...source.season, id: seasonId, leagueId })
+  await repo.putLeagueIfAbsent({ ...source.league, id: leagueId, currentSeasonId: seasonId })
 
   await repo.recordAudit({
     id: `import-${options.at}`,

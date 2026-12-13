@@ -6,6 +6,7 @@ import {
   GetCommand,
   PutCommand,
   QueryCommand,
+  TransactWriteCommand,
 } from '@aws-sdk/lib-dynamodb'
 import {
   ConditionFailed,
@@ -44,6 +45,32 @@ export class DynamoStore implements TableStore {
       ExpressionAttributeValues = { ':v': options.ifEquals.value }
     }
     try {
+      if (options.unlessExists) {
+        // One atomic write: the guard row must be absent AND this write's own condition must hold.
+        await this.doc.send(
+          new TransactWriteCommand({
+            TransactItems: [
+              {
+                ConditionCheck: {
+                  TableName: this.tableName,
+                  Key: { PK: options.unlessExists.PK, SK: options.unlessExists.SK },
+                  ConditionExpression: 'attribute_not_exists(PK)',
+                },
+              },
+              {
+                Put: {
+                  TableName: this.tableName,
+                  Item: item,
+                  ConditionExpression,
+                  ExpressionAttributeNames,
+                  ExpressionAttributeValues,
+                },
+              },
+            ],
+          }),
+        )
+        return
+      }
       await this.doc.send(
         new PutCommand({
           TableName: this.tableName,
@@ -54,7 +81,8 @@ export class DynamoStore implements TableStore {
         }),
       )
     } catch (err) {
-      if ((err as { name?: string }).name === 'ConditionalCheckFailedException')
+      const name = (err as { name?: string }).name
+      if (name === 'ConditionalCheckFailedException' || name === 'TransactionCanceledException')
         throw new ConditionFailed()
       throw err
     }
