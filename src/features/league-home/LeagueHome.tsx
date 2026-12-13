@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { CalendarOff, Crown, Flame, Skull, Zap } from 'lucide-react'
 import { useLeagueContext, useLeagueTimeZone } from '@/app/hooks'
@@ -11,6 +11,8 @@ import {
   applyGameOverrides,
   changedScores,
   getTeam,
+  projectWeek,
+  ridersByGame,
   teamsOnBye,
   weekSummary,
   type NFLGame,
@@ -23,6 +25,8 @@ import { DeathArrives } from '@/components/DeathArrives'
 import { Headshot } from '@/components/Headshot'
 import { PlayerCard } from '@/components/PlayerCard'
 import { LeagueMessage } from './LeagueMessage'
+import { AtStake } from './AtStake'
+import { GraveMarker } from '@/components/GraveMarker'
 import { TeamMonogram } from '@/components/TeamMonogram'
 import { Countdown } from '@/components/Countdown'
 import { Button } from '@/components/ui/button'
@@ -51,8 +55,10 @@ export function LeagueHome() {
   // stones under them. A week without, every grave plays its funeral.
   const { fresh: freshGraves, old: oldGraves } = graveyardPreview(evaluation)
   const graveyard = [...freshGraves, ...oldGraves]
-  const staged = freshGraves.length > 0 ? freshGraves : oldGraves
-  const plain = freshGraves.length > 0 ? oldGraves : []
+  // Only the week's dead get a full funeral. A week nobody died, the most recent
+  // row stands in so Death still has graves to wait for; the rest are small stones.
+  const staged = freshGraves.length > 0 ? freshGraves : oldGraves.slice(0, GRAVES_PER_ROW)
+  const plain = freshGraves.length > 0 ? oldGraves : oldGraves.slice(GRAVES_PER_ROW)
   // The hero reports the LIVE week — next kickoff, deadline, whether picks are
   // open — so it must not follow the week someone is browsing.
   const currentWeekGames = snapshot.games
@@ -71,6 +77,16 @@ export function LeagueHome() {
     (g) =>
       g.status === 'scheduled' &&
       new Date(g.kickoffAt).getTime() > new Date(evaluation.evaluatedAt).getTime(),
+  )
+  // What is at stake: derived by the rules engine from picks and the scores as
+  // they stand (see projectWeek). The panel only words it.
+  const projection = useMemo(
+    () => projectWeek(snapshot, { now: evaluation.evaluatedAt }),
+    [snapshot, evaluation.evaluatedAt],
+  )
+  const slateRiders = useMemo(
+    () => ridersByGame(evaluation, viewedWeek, snapshot.hiddenPicks),
+    [evaluation, viewedWeek, snapshot.hiddenPicks],
   )
   const me = session
     ? evaluation.standings.find((s) => s.playerId === session.actor.playerId)
@@ -182,6 +198,13 @@ export function LeagueHome() {
           )}
         </div>
       </section>
+
+      <AtStake
+        projection={projection}
+        profileOf={profileOf}
+        tz={tz}
+        liveDetail={viewedWeek === evaluation.currentWeek ? liveScores.detail : {}}
+      />
 
       <LeagueMessage week={evaluation.currentWeek} />
 
@@ -297,7 +320,19 @@ export function LeagueHome() {
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {slate.map((g) => (
               <li key={g.id}>
-                <GameRow game={g} detail={liveScores.detail[g.id]} line={lines[g.id]} />
+                <GameRow
+                  game={g}
+                  detail={liveScores.detail[g.id]}
+                  line={lines[g.id]}
+                  riders={slateRiders.get(g.id)?.map((r) => ({
+                    teamId: r.teamId,
+                    people: r.playerIds.map((id) => ({
+                      id,
+                      name: profileOf(id).displayName,
+                    })),
+                  }))}
+                  ridersCurrent={viewedWeek === evaluation.currentWeek}
+                />
               </li>
             ))}
           </ul>
@@ -320,24 +355,23 @@ export function LeagueHome() {
         )}
       </section>
 
-      {/* Graveyard preview */}
+      {/* Graveyard: this week's dead (or the latest few) get their funeral; the rest are small stones. */}
       {graveyard.length > 0 && (
         <section aria-labelledby="grave-title">
-          <div className="mb-4 flex items-end justify-between">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-x-4">
             <h2 id="grave-title" className="flex items-center gap-2 text-3xl text-ink-50">
               <Skull className="h-6 w-6 text-flag-400" aria-hidden="true" />{' '}
-              {freshGraves.length > 0 ? 'Fresh graves' : 'Survivor graveyard'}
+              {freshGraves.length > 0 ? 'Fresh graves' : 'Survivor graveyard'}{' '}
+              <span className="text-ink-400">({graveyard.length})</span>
             </h2>
-            <div className="flex items-center gap-4">
-              <Link
-                to="/leaderboard#graveyard"
-                className="inline-flex min-h-11 items-center font-display text-sm font-bold uppercase tracking-wide text-sky-400 hover:underline"
-              >
-                Pay respects →
-              </Link>
-            </div>
+            <Link
+              to="/leaderboard#graveyard"
+              className="inline-flex min-h-11 items-center font-display text-sm font-bold uppercase tracking-wide text-sky-400 hover:underline"
+            >
+              Pay respects →
+            </Link>
           </div>
-          {/* The stage: this week's dead, or every grave in a week nobody died. */}
+          {/* The stage: this week's dead, or the most recent row in a week nobody died. */}
           <div className="relative mx-auto max-w-4xl">
             <ul className="grid grid-cols-1 gap-6 py-6 sm:grid-cols-2 lg:grid-cols-3">
               {staged.map((s, i) => (
@@ -357,23 +391,14 @@ export function LeagueHome() {
             {/* When the first funerals are over, Death arrives: this week's dead,
                 or the top row when nobody died. A week without a life lost he
                 checks his watch; a week with one, he dances. */}
-            <DeathArrives
-              after={freshGraves.length > 0 ? freshGraves : staged.slice(0, GRAVES_PER_ROW)}
-              act={deathAct(evaluation)}
-            />
+            <DeathArrives after={staged} act={deathAct(evaluation)} />
           </div>
-          {/* Older graves, the week somebody new dies: they just stand there. */}
+          {/* Everyone else, most recent first: small stones. The leaderboard has them in full. */}
           {plain.length > 0 && (
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-6">
-              {plain.map((s, i) => (
+            <ul className="flex flex-wrap gap-x-2 gap-y-3" aria-label="Earlier graves">
+              {plain.map((s) => (
                 <li key={s.playerId}>
-                  <PlayerCard
-                    standing={s}
-                    profile={profileOf(s.playerId)}
-                    pickVisible={viewer.isCommissioner}
-                    compact
-                    index={i}
-                  />
+                  <GraveMarker standing={s} name={profileOf(s.playerId).displayName} />
                 </li>
               ))}
             </ul>
@@ -426,10 +451,16 @@ export function GameRow({
   game,
   detail,
   line,
+  riders,
+  ridersCurrent = true,
 }: {
   game: NFLGame
   detail?: string
   line?: GameLine
+  /** Who picked each side of this game, by name; sealed picks are never passed in. */
+  riders?: { teamId: string; people: { id: string; name: string }[] }[]
+  /** This week's picks are still in play ("riding"), as opposed to a past week's. */
+  ridersCurrent?: boolean
 }) {
   const tz = useLeagueTimeZone()
   const away = getTeam(game.awayTeamId)
@@ -463,7 +494,14 @@ export function GameRow({
   )
 
   return (
-    <div className={cn('card flex flex-col gap-1.5 p-3 text-sm', playing && 'border-gold-400/30')}>
+    <div
+      className={cn(
+        'card flex flex-col gap-1.5 p-3 text-sm',
+        playing && 'border-gold-400/30',
+        riders && riders.length > 0 && 'border-sky-400/50',
+      )}
+      data-riders={riders && riders.length > 0 ? '' : undefined}
+    >
       {side(game.awayTeamId, game.awayScore, changed.away)}
       {side(game.homeTeamId, game.homeScore, changed.home)}
       <p className="text-xs text-ink-400">
@@ -494,6 +532,26 @@ export function GameRow({
         )}
         {game.resultSource === 'commissioner' && ' \u00b7 corrected by commissioner'}
       </p>
+      {riders && riders.length > 0 && (
+        <ul className="mt-1 space-y-1 border-t border-white/10 pt-2" aria-label="Survivor picks">
+          {riders.map((r) => (
+            <li key={r.teamId} className="flex items-center gap-2 text-xs text-ink-200">
+              <span className="flex -space-x-2" aria-hidden="true">
+                {r.people.slice(0, 4).map((p) => (
+                  <Headshot key={p.id} name={p.name} playerId={p.id} size="xs" status="alive" />
+                ))}
+              </span>
+              <span>
+                {r.people.length <= 4
+                  ? r.people.map((p) => p.name).join(', ')
+                  : `${r.people.length} survivors`}{' '}
+                {ridersCurrent && !final ? 'riding' : 'picked'}{' '}
+                <strong className="text-ink-50">{getTeam(r.teamId)?.abbreviation}</strong>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

@@ -97,9 +97,11 @@ async function weekNobodyLostALife(page: Page) {
   await expect(graves.getByRole('heading', { name: /survivor graveyard/i })).toBeVisible({
     timeout: 60_000,
   })
-  // Every one of the dead has a grave with a funeral to play, face and all.
+  // All 25 of the dead are on the page; the latest row has a funeral to play, face and all,
+  // and the rest are small stones under it.
   const stones = graves.locator('[data-funeral]')
-  await expect(stones).toHaveCount(25, { timeout: 60_000 })
+  await expect(stones).toHaveCount(3, { timeout: 60_000 })
+  await expect(graves.getByRole('img', { name: /^Headstone of/ })).toHaveCount(25)
   return { graves, stones }
 }
 
@@ -155,6 +157,8 @@ test.describe('the graveyard', () => {
   test('a headstone profile has no WCAG A/AA violations, mid-funeral or after', async ({
     page,
   }) => {
+    // Three pages through axe, with a funeral animating: slow when the machine is busy.
+    test.slow()
     await buryNate(page)
     const graves = page.locator('section[aria-labelledby="grave-title"]')
     await expect(graves.getByRole('img', { name: /^Headstone of Nate Adams/ })).toBeVisible({
@@ -437,7 +441,7 @@ test.describe('the graveyard', () => {
     }
   })
 
-  test('in a week nobody lost a life, every grave still plays its funeral and Death checks his watch', async ({
+  test('in a week nobody lost a life, the latest row still plays its funeral and Death checks his watch', async ({
     page,
   }) => {
     test.slow()
