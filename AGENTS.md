@@ -133,7 +133,9 @@ Ports are deliberately unusual (`build/ports.json`: dev 5891, pages 5892, test 5
 | `src/domain/nfl/espn.ts` | Pure ESPN scoreboard parser, shared by browser and Lambda. |
 | `src/data/nfl/espnClient.ts` | Browser fetch for live scores (one of two network modules). |
 | `scripts/serve-static.mjs` | GitHub Pages look-alike server (real 404s, base-only). |
-| `build/githubPagesPlugin.ts` | Emits base-aware `404.html` + `.nojekyll` at build time. |
+| `build/githubPagesPlugin.ts` | Emits base-aware `404.html` + `.nojekyll` at build time, and adds the link-preview (Open Graph / Twitter) and robots tags to `index.html`. |
+| `build/linkPreview.ts` | Pure builder of those tags; absolute `og:url` / `og:image` come from the build's base path plus the site origin. See docs/github-pages.md. |
+| `scripts/render-og-image.mjs` | Renders `public/og-image.png` (1200x630: league name, tagline, shield; no member). `npm run og:render`. |
 | `backend/src/app.ts` | Lambda router; `/public/*` anonymous GETs, everything else JWT. |
 | `backend/src/lib/keys.ts` | Single-table DynamoDB key design. |
 | `infra/template.yaml` | SAM: table, bucket, Cognito, HTTP API, functions, schedule. |
@@ -153,6 +155,7 @@ All frontend variables are **public** (compiled into the bundle). Values in `.en
 | `VITE_IMAGE_BASE_URL` | repo variable | Public base for headshot objects. |
 | `VITE_DEFAULT_LEAGUE_ID` | repo variable | League the site opens. |
 | `VITE_REPO_URL` | CI (derived from `GITHUB_REPOSITORY`) | Public repo URL; only builds "view the source" links. Empty = no link. |
+| `VITE_SITE_URL` | CI / `.env.local` (optional) | Public absolute origin for `og:url` / `og:image`. Unset: the Pages origin `https://<owner>.github.io` from `GITHUB_REPOSITORY`; with neither, those two tags are left out. |
 | `TABLE_NAME`, `IMAGES_BUCKET`, `IMAGES_BASE_URL`, `DEFAULT_LEAGUE_ID`, `NFL_PROVIDER` | Lambda (set by SAM) | Backend config. Provider secrets go in SSM, never env/VITE. |
 | `PAGES_URL`, `SURVIVOR_TOKEN`, `SURVIVOR_PLAYER_ID` | shell, verification only | Used by registry checks for deployed environments. |
 
