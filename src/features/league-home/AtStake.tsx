@@ -1,6 +1,7 @@
 import { Scale } from 'lucide-react'
 import {
   getTeam,
+  MAX_SCENARIO_GAMES,
   type PickVerdict,
   type PlayerProfile,
   type SideResult,
@@ -64,7 +65,7 @@ function Names({ ids, name }: { ids: string[]; name: Name }) {
   )
 }
 
-function gameStatus(g: WhatIfGame, tz: string, detail?: string) {
+function gameStatus(g: WhatIfGame, riders: WhatIfRider[], tz: string, detail?: string) {
   const away = getTeam(g.awayTeamId)?.abbreviation
   const home = getTeam(g.homeTeamId)?.abbreviation
   const score = `${away} ${g.awayScore ?? 0}, ${home} ${g.homeScore ?? 0}`
@@ -80,7 +81,10 @@ function gameStatus(g: WhatIfGame, tz: string, detail?: string) {
     case 'postponed':
       return 'Postponed'
     case 'cancelled':
-      return 'Cancelled. Picks on this game are void'
+      // What a cancelled game means is the league's setting, read from the engine's outcome.
+      return riders.some((r) => r.outcome === 'missing')
+        ? 'Cancelled. Picks on this game count as missing'
+        : 'Cancelled. Picks on this game are void'
   }
 }
 
@@ -148,7 +152,7 @@ function GameBlock({
           game.state === 'in_progress' ? 'text-gold-300' : 'text-ink-300',
         )}
       >
-        {gameStatus(game, tz, detail)}
+        {gameStatus(game, riders, tz, detail)}
       </p>
       <ul className="mt-3 space-y-3">
         {sides.map((side) => (
@@ -214,9 +218,12 @@ function winnerLabel(game: WhatIfGame, side: SideResult): string {
 
 const TIEBREAK_TEXT = {
   lives: 'Most lives left decides it.',
-  margin: 'Level on lives; the season point margin decides it.',
-  'margin-pending': 'Level on lives; the season point margin would decide it.',
-  'dead-heat': 'Level on lives and margin; the commissioner decides.',
+  'season-margin': 'Level on lives; the season point margin decides it.',
+  'final-week-margin': 'Level on lives and season margin; the week’s point margin decides it.',
+  'dead-heat': 'Level on lives and both margins; the commissioner decides.',
+  'margin-pending':
+    'Level on lives; point margins would decide it, and some scores are not in yet.',
+  'commissioner-decision': 'The commissioner has recorded the result.',
 } as const
 
 function describeScenario(s: WhatIfScenario, name: Name): string {
@@ -304,8 +311,10 @@ export function AtStake({
           )}
           {missing.length > 0 && (
             <>
-              <Names ids={missing.map((r) => r.playerId)} name={name} /> made no pick and{' '}
-              {missing.length === 1 ? 'has' : 'have'} already lost a life.
+              <Names ids={missing.map((r) => r.playerId)} name={name} /> made no pick
+              {missing.every((r) => r.consumedLife)
+                ? ` and ${missing.length === 1 ? 'has' : 'have'} already lost a life.`
+                : ', which costs no life in this league.'}
             </>
           )}
         </p>
@@ -347,8 +356,8 @@ export function AtStake({
       )}
       {!hold && scenarios === null && (
         <p className="mt-4 text-sm text-ink-400">
-          Too many games are open to list every way the league could end. Each game above says what
-          it means for the players on it.
+          More than {MAX_SCENARIO_GAMES} games are open, too many to list every way the league could
+          end. Each game above says what it means for the players on it.
         </p>
       )}
     </section>

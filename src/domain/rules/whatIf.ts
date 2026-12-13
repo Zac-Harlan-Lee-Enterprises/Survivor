@@ -1,4 +1,4 @@
-import type { NFLGame, SeasonSnapshot } from '../models'
+import type { NFLGame, PickOutcome, SeasonSnapshot } from '../models'
 import { toDate } from '../time'
 import {
   applyGameOverrides,
@@ -6,6 +6,7 @@ import {
   hasKickedOff,
   weekSummary,
   type PlayerWeekResult,
+  type TiebreakStep,
   type SeasonEvaluation,
 } from './engine'
 
@@ -43,6 +44,10 @@ export interface WhatIfRider {
   gameId: string | null
   /** Lives before this week's result. */
   livesNow: number
+  /** The engine's outcome for this week's pick as things stand (pending, void, missing, a result). */
+  outcome: PickOutcome
+  /** This week's pick has already cost a life (a missing pick, when the league counts it). */
+  consumedLife: boolean
   /** What the pick's team winning, losing or tying would mean. Null when the game is decided or unknowable. */
   ifWin: Verdict | null
   ifLose: Verdict | null
@@ -63,7 +68,13 @@ export interface WhatIfGame {
   riders: { playerId: string; teamId: string }[]
 }
 
-export type TiebreakBasis = 'lives' | 'margin' | 'margin-pending' | 'dead-heat'
+/**
+ * What settled a final-week tiebreak, from the engine's own account: most lives
+ * left, then season point margin, then final-week margin alone, then a dead
+ * heat (the commissioner decides) or a recorded `commissioner-decision`.
+ * `margin-pending` when a margin would be needed but a game has no score yet.
+ */
+export type TiebreakBasis = TiebreakStep | 'commissioner-decision' | 'margin-pending'
 
 export interface WhatIfScenario {
   /** The result given to each open game in this scenario. */
@@ -185,7 +196,6 @@ function sideFor(result: PickResult, game: NFLGame, teamId: string): SideResult 
 
 function scenarioFrom(
   ev: SeasonEvaluation,
-  snapshot: SeasonSnapshot,
   games: NFLGame[],
   week: number,
   results: Record<string, SideResult>,
@@ -203,27 +213,22 @@ function scenarioFrom(
       s.status === 'finalist',
   )
 
-  // The last week with several left (or all out at once) goes to the tiebreak.
+  // The tiebreak is the engine's own account of how it settled (ev.tiebreak); this
+  // only notes when the margin it leaned on is not known yet.
   let tiebreak: TiebreakBasis | null = null
-  const settings = snapshot.league.settings
-  const standing = entered.filter((x) => !x.h!.eliminatedHere)
-  const candidates = standing.length >= 2 ? standing : standing.length === 0 ? out : []
-  if (
-    week === snapshot.season.endWeek &&
-    settings.simultaneousEliminationPolicy === 'play-it-out' &&
-    candidates.length >= 2
-  ) {
-    const best = Math.max(...candidates.map((x) => x.h!.livesAfter))
-    const lead = candidates.filter((x) => x.h!.livesAfter === best)
-    if (lead.length === 1) tiebreak = 'lives'
+  if (ev.tiebreak) {
+    const { step, candidates } = ev.tiebreak
+    if (step === 'lives' || step === 'commissioner-decision') tiebreak = step
     else {
       const byId = new Map(games.map((g) => [g.id, g]))
-      const known = candidates.every((x) => {
-        const g = x.h!.pick ? byId.get(x.h!.pick.gameId) : undefined
+      const known = candidates.every((id) => {
+        const pick = ev.standings
+          .find((s) => s.playerId === id)
+          ?.history.find((x) => x.week === week)?.pick
+        const g = pick ? byId.get(pick.gameId) : undefined
         return g ? hasScores(g) : true
       })
-      if (!known) tiebreak = 'margin-pending'
-      else tiebreak = ev.championIds.length > 0 ? 'margin' : 'dead-heat'
+      tiebreak = known ? step : 'margin-pending'
     }
   }
 
@@ -302,6 +307,8 @@ export function projectWeek(snapshot: SeasonSnapshot, options: ProjectOptions): 
     const base0 = {
       playerId: s.playerId,
       livesNow: s.livesRemaining,
+      outcome: h!.outcome,
+      consumedLife: h!.consumedLife,
       ifWin: null,
       ifLose: null,
       ifTie: null,
@@ -381,7 +388,7 @@ export function projectWeek(snapshot: SeasonSnapshot, options: ProjectOptions): 
     }
     const run = (results: Record<string, SideResult>) => {
       const hypo = withResults(snapshot, all, results)
-      return scenarioFrom(evaluateSeason(hypo, { now }), snapshot, hypo.games, week, results)
+      return scenarioFrom(evaluateSeason(hypo, { now }), hypo.games, week, results)
     }
     if (holdable) ifScoresHold = run(hold)
     if (open.length <= MAX_SCENARIO_GAMES) {

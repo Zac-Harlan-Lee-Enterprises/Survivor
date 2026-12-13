@@ -137,4 +137,46 @@ describe('AtStake', () => {
     )
     expect(container).toBeEmptyDOMElement()
   })
+
+  it('words a cancelled game from the league setting', () => {
+    const build = (policy: 'void' | 'miss') =>
+      base()
+        .withSettings({ cancelledGamePolicy: policy })
+        .players('ann', 'bob')
+        .game(W, 'GB', 'CHI', { status: 'cancelled' })
+        .game(W, 'DEN', 'KC')
+        .pick('ann', W, 'GB')
+        .pick('bob', W, 'DEN')
+        .build()
+    const { unmount } = wrap(
+      <AtStake
+        projection={projectWeek(build('void'), { now: LOCKED })}
+        profileOf={profileOf}
+        tz="UTC"
+      />,
+    )
+    expect(screen.getByText(/Picks on this game are void/)).toBeInTheDocument()
+    unmount()
+    wrap(
+      <AtStake
+        projection={projectWeek(build('miss'), { now: LOCKED })}
+        profileOf={profileOf}
+        tz="UTC"
+      />,
+    )
+    expect(screen.getByText(/Picks on this game count as missing/)).toBeInTheDocument()
+  })
+
+  it('says a missing pick costs no life when the league does not count it', () => {
+    const snap = base()
+      .withSettings({ missingPickCountsAsMiss: false })
+      .players('ann', 'bob')
+      .game(W, 'GB', 'CHI')
+      .pick('ann', W, 'GB')
+      .build()
+    wrap(<AtStake projection={projectWeek(snap, { now: LOCKED })} profileOf={profileOf} tz="UTC" />)
+    expect(
+      screen.getByText(/Bob made no pick, which costs no life in this league/),
+    ).toBeInTheDocument()
+  })
 })

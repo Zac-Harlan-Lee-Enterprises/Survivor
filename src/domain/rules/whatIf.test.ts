@@ -256,6 +256,64 @@ describe('projectWeek: odd cases', () => {
   })
 })
 
+describe('projectWeek: league settings that change what a game means', () => {
+  const cancelled = (policy: 'void' | 'miss') =>
+    base()
+      .withSettings({ cancelledGamePolicy: policy })
+      .players('ann', 'bob')
+      .game(W, 'GB', 'CHI', { status: 'cancelled' })
+      .game(W, 'DEN', 'KC')
+      .pick('ann', W, 'GB')
+      .pick('bob', W, 'DEN')
+      .build()
+
+  it('a cancelled game is void under the default policy: no life lost', () => {
+    const ann = projectWeek(cancelled('void'), { now: LOCKED }).riders.find(
+      (r) => r.playerId === 'ann',
+    )!
+    expect(ann).toMatchObject({ outcome: 'void', consumedLife: false, livesNow: 3 })
+  })
+
+  it('a cancelled game counts as a missed pick when the league says so', () => {
+    const p = projectWeek(cancelled('miss'), { now: LOCKED })
+    const ann = p.riders.find((r) => r.playerId === 'ann')!
+    expect(ann).toMatchObject({ outcome: 'missing', consumedLife: true, livesNow: 2 })
+    expect(p.pendingCount).toBe(1)
+    expect(p.scenarios).toHaveLength(2)
+  })
+
+  it('a missing pick costs nothing when the league does not count it', () => {
+    const s = base()
+      .withSettings({ missingPickCountsAsMiss: false })
+      .players('ann', 'bob')
+      .game(W, 'GB', 'CHI')
+      .pick('ann', W, 'GB')
+      .build()
+    const bob = projectWeek(s, { now: LOCKED }).riders.find((r) => r.playerId === 'bob')!
+    expect(bob).toMatchObject({ pickState: 'missing', consumedLife: false, livesNow: 3 })
+  })
+})
+
+describe('projectWeek: nothing open', () => {
+  it('agrees with evaluateSeason when every game is final', () => {
+    const s = base()
+      .players('ann', 'bob')
+      .game(W, 'GB', 'CHI', { final: 'CHI' })
+      .pick('ann', W, 'GB')
+      .pick('bob', W, 'CHI')
+      .build()
+    const p = projectWeek(s, { now: PLAYING })
+    const real = evaluateSeason(s, { now: PLAYING })
+    expect(p.pendingCount).toBe(0)
+    expect(p.atStake).toBe(false)
+    expect(p.scenarios).toBeNull()
+    for (const r of p.riders) {
+      const st = real.standings.find((x) => x.playerId === r.playerId)!
+      expect(r.holding?.livesAfter ?? r.livesNow).toBe(st.livesRemaining)
+    }
+  })
+})
+
 describe('projectWeek: everyone left loses at once', () => {
   const build = (policy: 'play-it-out' | 'co-champions' | 'commissioner-decides') =>
     base()
@@ -320,7 +378,7 @@ describe('projectWeek: the last week', () => {
       .pick('bob', 18, 'DEN')
       .build()
     const p = projectWeek(s, { now: playing })
-    expect(p.ifScoresHold).toMatchObject({ tiebreak: 'margin', championIds: ['ann'] })
+    expect(p.ifScoresHold).toMatchObject({ tiebreak: 'season-margin', championIds: ['ann'] })
   })
 
   it('level on lives and margin is a dead heat for the commissioner', () => {
@@ -360,13 +418,80 @@ describe('projectWeek: the last week', () => {
       .pick('bob', 18, 'DEN')
       .build()
     const p = projectWeek(s, { now: playing })
-    // Green Bay lead 30–3 now, but in the scenario where Chicago win both are level on lives
-    // and the margin is not known.
-    const chicagoAndDenver = p.scenarios!.find((x) => {
-      const r = Object.values(x.results)
-      return r[0] === 'away' && r[1] === 'home'
-    })!
-    expect(chicagoAndDenver.championIds).toEqual(['bob'])
+    const ids = p.games.map((g) => g.gameId)
+    const gb = p.games.find((g) => g.homeTeamId === 'GB')!.gameId
+    const den = p.games.find((g) => g.homeTeamId === 'DEN')!.gameId
+    expect(ids).toHaveLength(2)
+    // Both leaders lose: level on lives (two each). The leads they held (+27, +1)
+    // are not results of that scenario, so no margin may be read from them.
+    const bothLose = p.scenarios!.find(
+      (x) => x.results[gb] === 'away' && x.results[den] === 'away',
+    )!
+    expect(bothLose.tiebreak).toBe('margin-pending')
+    expect(bothLose.championIds).toEqual([])
+    // Both leaders win: the scores agree with the result, so the margin is real.
+    const bothWin = p.scenarios!.find((x) => x.results[gb] === 'home' && x.results[den] === 'home')!
+    expect(bothWin.tiebreak).toBe('season-margin')
+    expect(bothWin.championIds).toEqual(['ann'])
+  })
+
+  it('tiebreak step: final-week margin settles it when lives and season margin are level', () => {
+    const s = scenario()
+      .weeks(17, 18)
+      .withSettings({ simultaneousEliminationPolicy: 'play-it-out' })
+      .players('ann', 'bob')
+      .game(17, 'GB', 'CHI', { final: 'GB', score: [20, 10] }) // ann +10
+      .game(17, 'DEN', 'KC', { final: 'DEN', score: [16, 10] }) // bob +6
+      .game(18, 'DAL', 'PHI', { status: 'in_progress', score: [13, 10] }) // ann +3: 13 in all
+      .game(18, 'NE', 'NYJ', { status: 'in_progress', score: [17, 10] }) // bob +7: 13 in all
+      .pick('ann', 17, 'GB')
+      .pick('bob', 17, 'DEN')
+      .pick('ann', 18, 'DAL')
+      .pick('bob', 18, 'NE')
+      .build()
+    const now = new Date(new Date(kickoffFor(18)).getTime() + 3_600_000)
+    const p = projectWeek(s, { now })
+    expect(p.ifScoresHold).toMatchObject({
+      tiebreak: 'final-week-margin',
+      championIds: ['bob'],
+    })
+  })
+
+  it('tiebreak step: a recorded commissioner decision is reported as such', () => {
+    const s = last()
+      .players('ann', 'bob')
+      .game(18, 'GB', 'CHI', { status: 'in_progress', score: [10, 3] })
+      .game(18, 'DEN', 'KC', { status: 'in_progress', score: [17, 10] })
+      .pick('ann', 18, 'GB')
+      .pick('bob', 18, 'DEN')
+      .decide(['bob'])
+      .build()
+    const p = projectWeek(s, { now: playing })
+    expect(p.ifScoresHold).toMatchObject({
+      tiebreak: 'commissioner-decision',
+      championIds: ['bob'],
+    })
+  })
+
+  it('no tiebreak is reported when the week is not decided by one', () => {
+    const s = last()
+      .players('ann', 'bob')
+      .game(18, 'GB', 'CHI', { status: 'in_progress', score: [30, 3] })
+      .game(18, 'DEN', 'KC', { status: 'in_progress', score: [3, 10] })
+      .pick('ann', 18, 'GB')
+      .pick('bob', 18, 'DEN')
+      .build()
+    // bob loses a life, ann does not: both are alive in the last week, so it is
+    // still the tiebreak (lives), never a bare last-one-standing.
+    expect(projectWeek(s, { now: playing }).ifScoresHold?.tiebreak).toBe('lives')
+    const early = base()
+      .players('ann', 'bob')
+      .game(W, 'GB', 'CHI', { status: 'in_progress', score: [30, 3] })
+      .game(W, 'DEN', 'KC', { status: 'in_progress', score: [3, 10] })
+      .pick('ann', W, 'GB')
+      .pick('bob', W, 'DEN')
+      .build()
+    expect(projectWeek(early, { now: PLAYING }).ifScoresHold?.tiebreak).toBeNull()
   })
 })
 

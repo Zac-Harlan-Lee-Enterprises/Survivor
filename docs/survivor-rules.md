@@ -85,4 +85,12 @@ A recorded `SeasonDecision` overrides every policy.
 
 ## What-if from provisional scores (engine notes)
 
-`projectWeek` (`src/domain/rules/whatIf.ts`) answers "what would the current scores mean". It evaluates a copy of the snapshot in which open games have been given a result, so every rule above applies unchanged. Provisional results: a game under way ends as it stands (the leader wins; level is a tie); a game that has not started has no score and is only ever a scenario. A cancelled game is void and not open; a postponed game blocks league-level scenarios. A sealed pick is never read, and blocks league-level scenarios. A missing pick has already cost its life. A scenario's score is kept only if it agrees with the result given, so a margin is never invented; the final-week tiebreak reports `margin-pending` when the margin is not yet known.
+`projectWeek` (`src/domain/rules/whatIf.ts`) answers "what would the current scores mean". It evaluates a copy of the snapshot in which open games have been given a result, so every rule above applies unchanged.
+
+- Provisional results: a game under way ends as it stands (the leader wins; level is a tie). A game that has not started has no score and is only ever a scenario.
+- Scenarios are home or away wins only (a tie appears per player, not as a league ending), and are listed for at most 4 open games.
+- League outcome "if the scores hold" exists only when every open game is under way with a score, no pick is sealed and no game is postponed.
+- A cancelled game means what `cancelledGamePolicy` says: `void` (no life) or `missing` (a life). The projection reads the engine's outcome and does not assume either.
+- A missing pick costs a life only when `missingPickCountsAsMiss` is set; the projection reads whether the engine charged it.
+- A sealed pick is never read, and a postponed game has no scenario.
+- A scenario's score is kept only if it agrees with the result given, so a point margin is never invented. The final-week tiebreak step is the engine's own (`SeasonEvaluation.tiebreak`: lives, then season margin, then final-week margin, then a dead heat for the commissioner, or a recorded commissioner decision); `margin-pending` is shown when a margin would be needed but a game has no score yet.

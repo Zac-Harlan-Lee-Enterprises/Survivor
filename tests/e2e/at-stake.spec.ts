@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { COMMISSIONER, PLAYER, resetDemo, setDemoClock, signInAs } from './helpers'
-import { FINALS, season } from '../unit/seasonFacts'
+import { FINALS, gamesById, nameOf, picksIn, season } from '../unit/seasonFacts'
 
 /**
  * Week 14, Sunday morning and afternoon: three survivors, picks locked, and the
@@ -77,24 +77,52 @@ async function openWeek14(page: Page, nowUtc: string, live: Live = {}) {
   })
 }
 
-const BEARS = '2026-w14-CHI-at-MIA'
-const LIONS = '2026-w14-TEN-at-DET'
+/**
+ * The seeded week 14 picks, grouped by the game they ride. Names and teams are
+ * read from the seed, never written here.
+ */
+const rides = [...new Set(picksIn(14).map((p) => p.gameId))].map((gameId) => {
+  const picks = picksIn(14).filter((p) => p.gameId === gameId)
+  return {
+    gameId,
+    game: gamesById.get(gameId)!,
+    teamId: picks[0]!.teamId,
+    names: picks.map((p) => nameOf(p.playerId)),
+  }
+})
+const [FIRST, SECOND] = [rides[0]!, rides[1]!]
 const panel = (page: Page) => page.getByTestId('at-stake')
+/** The block or tile for one ride: found by a name of someone on it. */
+const byRider = (r: (typeof rides)[number]) => new RegExp(r.names[0]!)
+const trailing = (r: (typeof rides)[number]): Live[string] => ({
+  status: 'in_progress',
+  ...(r.game.homeTeamId === r.teamId ? { home: 10, away: 17 } : { away: 10, home: 17 }),
+})
+const leading = (r: (typeof rides)[number]): Live[string] => ({
+  status: 'in_progress',
+  ...(r.game.homeTeamId === r.teamId ? { home: 20, away: 3 } : { away: 20, home: 3 }),
+})
 
 test.describe('what is at stake', () => {
-  test('before kickoff: both games, who rides them, and every way the week could end', async ({
+  test('before kickoff: each picked game, who rides it, and every way the week could end', async ({
     page,
   }) => {
     await openWeek14(page, '2026-12-13T16:00:00.000Z')
     const stake = panel(page)
     await expect(stake.getByRole('heading', { name: /what’s at stake/i })).toBeVisible()
     const games = stake.getByTestId('at-stake-game')
-    await expect(games).toHaveCount(2)
-    await expect(games.filter({ hasText: /Not started/ })).toHaveCount(2)
-    await expect(games.filter({ hasText: /Cindy Mendoza, Tracy Nelson riding/ })).toHaveCount(1)
-    await expect(games.filter({ hasText: /Dominic Green riding/ })).toHaveCount(1)
-    // Two open games: four ways to end, none of which needs a score.
-    await expect(stake.getByTestId('scenarios').getByRole('listitem')).toHaveCount(4)
+    await expect(games).toHaveCount(rides.length)
+    await expect(games.filter({ hasText: /Not started/ })).toHaveCount(rides.length)
+    for (const r of rides) {
+      const block = games.filter({ hasText: byRider(r) })
+      await expect(block).toHaveCount(1)
+      for (const name of r.names) await expect(block).toContainText(name)
+      await expect(block).toContainText(/riding/)
+    }
+    // Every home/away combination of the open games, none of which needs a score.
+    await expect(stake.getByTestId('scenarios').getByRole('listitem')).toHaveCount(
+      2 ** rides.length,
+    )
     await expect(stake.getByTestId('if-scores-hold')).toHaveCount(0)
     // The commissioner's note is still there, untouched, below it.
     await expect(
@@ -102,15 +130,17 @@ test.describe('what is at stake', () => {
     ).toBeVisible()
   })
 
-  test('marks the two games the survivors picked on the slate, and no others', async ({ page }) => {
+  test('marks the games the survivors picked on the slate, and no others', async ({ page }) => {
     await openWeek14(page, '2026-12-13T16:00:00.000Z')
     const slate = page.locator('section[aria-labelledby="slate-title"]')
     const marked = slate.locator('[data-riders]')
-    await expect(marked).toHaveCount(2)
-    await expect(marked.filter({ hasText: /Bears/ }).getByLabel('Survivor picks')).toContainText(
-      /Cindy Mendoza, Tracy Nelson riding CHI/,
-    )
-    await expect(marked.filter({ hasText: /Lions/ })).toContainText(/Dominic Green riding DET/)
+    await expect(marked).toHaveCount(rides.length)
+    for (const r of rides) {
+      const tile = marked.filter({ hasText: byRider(r) })
+      await expect(tile).toHaveCount(1)
+      for (const name of r.names) await expect(tile).toContainText(name)
+      await expect(tile.getByLabel('Survivor picks')).toContainText(`riding ${r.teamId}`)
+    }
     await expect(slate.getByRole('listitem').filter({ hasText: /\sat\s/ })).toHaveCount(
       season.games.filter((g) => g.week === 14).length,
     )
@@ -130,24 +160,29 @@ test.describe('what is at stake', () => {
   })
 
   test('in progress: shows the score and what it means if it holds', async ({ page }) => {
+    // One ride trails and the other leads, so one reads as a loss and one as safe.
     await openWeek14(page, '2026-12-13T19:00:00.000Z', {
-      [BEARS]: { status: 'in_progress', away: 10, home: 17 },
-      [LIONS]: { status: 'in_progress', away: 3, home: 20 },
+      [FIRST.gameId]: trailing(FIRST),
+      [SECOND.gameId]: leading(SECOND),
     })
     const stake = panel(page)
-    const bears = stake.getByTestId('at-stake-game').filter({ hasText: /Bears/ })
-    await expect(bears).toContainText(/In progress\. CHI 10, MIA 17/)
-    await expect(bears).toContainText(/If the score holds:.*loses a life/)
-    const lions = stake.getByTestId('at-stake-game').filter({ hasText: /Lions/ })
-    await expect(lions).toContainText(/If the score holds:.*safe/)
-    await expect(stake.getByTestId('if-scores-hold')).toContainText(/remain/)
+    const first = stake.getByTestId('at-stake-game').filter({ hasText: byRider(FIRST) })
+    await expect(first).toContainText(
+      new RegExp(
+        `In progress\\. ${FIRST.game.awayTeamId} ${FIRST.game.awayTeamId === FIRST.teamId ? 10 : 17}, ${FIRST.game.homeTeamId} ${FIRST.game.homeTeamId === FIRST.teamId ? 10 : 17}`,
+      ),
+    )
+    await expect(first).toContainText(/If the score holds:.*(loses a life|eliminated)/)
+    const second = stake.getByTestId('at-stake-game').filter({ hasText: byRider(SECOND) })
+    await expect(second).toContainText(/If the score holds:.*safe/)
+    await expect(stake.getByTestId('if-scores-hold')).toContainText(/remain|wins the league/)
     // The scenario list gives way to the one that is actually happening.
     await expect(stake.getByTestId('scenarios')).toHaveCount(0)
   })
 
   test('has no WCAG A/AA violations', async ({ page }) => {
     await openWeek14(page, '2026-12-13T19:00:00.000Z', {
-      [BEARS]: { status: 'in_progress', away: 10, home: 17 },
+      [FIRST.gameId]: trailing(FIRST),
     })
     await expect(panel(page)).toBeVisible()
     const results = await new AxeBuilder({ page })
