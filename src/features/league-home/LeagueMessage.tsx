@@ -9,33 +9,31 @@ import { Megaphone, Send } from 'lucide-react'
  * Every number and result in it is checked against the season in
  * tests/unit/leagueMessageFacts.test.ts. Death's habits are the only fiction.
  *
- * Shown for weeks 1–14: the seed carries no results, so the engine calls week 1
- * current until the live sync lands them, at which point week 14 is.
+ * Shown for weeks 1–15: the seed carries no results, so the engine calls week 1
+ * current until the live sync lands them, at which point week 15 is.
  *
- * The week 14 picks note, written once all three picks were public (the
- * Thursday, December 10 lock has passed) and before any week 14 game that
- * somebody picked was played. It pins no week 14 result. Short on purpose
- * (commissioner: less wordy, more funny). It never mentions how or when anyone
- * sent a pick.
+ * The week 14 review, written once every game somebody picked was final
+ * (December 14; Monday night's Pittsburgh at Jacksonville, picked by nobody,
+ * still to play). Short on purpose (commissioner: less wordy, more funny). It
+ * names no week 15 pick and never mentions how or when anyone sent a pick.
  */
-const WEEK_14_PICKS: { heading: string; lines: string[]; callout?: string } = {
+const WEEK_14_REVIEW: { heading: string; lines: string[]; callout?: string } = {
   heading: 'Word from the late commissioner',
   lines: [
-    'All three picks are in, and all three of you went shopping among the poor. Miami are 1–11 and Tennessee 2–10, so your two opponents have three wins between them. Last week it was two. The league is moving upmarket. Death asked if there is a rule against picking on the weak. I wrote the rules. There is not.',
-    'Cindy and Tracy both took Chicago, at Miami. Cindy has now picked whoever plays Miami in eight of its thirteen games. She is not a fan. She is a creditor.',
-    'With them, the league has picked against Miami 62 times. Miami has been right twice, both in week 7, the only game it has won. It is very proud.',
-    'Dominic took Detroit, alone, at home to Tennessee. Detroit has lost three games all year: Buffalo, Carolina and Chicago. Tennessee is not on the list. Dominic is trusting the process of elimination. Death says it is his favourite process.',
-    'What Sunday costs. If Chicago loses, Cindy and Tracy lose together and only one of them is buried. If Detroit loses, Dominic goes. If both lose, Tracy and Dominic go and Cindy wins the league, having lost. Two funerals and a trophy in one afternoon. Death says it is the most efficient day he has had.',
+    'Nobody died. Last week Death pencilled in two funerals and a trophy for one Sunday afternoon. Chicago and Detroit both won, so he spent it like the rest of you: watching Miami lose.',
+    'Cindy and Tracy took Chicago, who beat Miami 29–23. Miami kicked a field goal with 1:13 left to make it one score, then remembered who they were. They are 1–12. Cindy has picked against Miami in eight of their thirteen games and won all eight. Miami is looking into a restraining order.',
+    'Dominic took Detroit, who led Tennessee 31–10 and then let them score twice in the fourth quarter, the second with 1:56 to play. It finished 31–24. Death had his coat on. Dominic has now won nine straight on his last life. Death calls that loitering.',
+    'So: 27 graves, three of you, four lives. Cindy has two; Dominic and Tracy one each. On point margin Cindy is plus 164, Dominic plus 145, Tracy plus 123. Tracy has won eight straight on her last life and is still third. I am dead, and even I think that is harsh.',
   ],
   // Set apart from the banter: the one thing in the note somebody will want to
   // find again, and a missed pick still costs a life.
   callout:
-    'Chicago at Miami and Tennessee at Detroit both kick off Sunday, December 13, at noon Central. Week 15 picks lock Thursday, December 17, at 7:10 PM Central, five minutes before San Francisco at the Chargers. A missing pick still costs a life.',
+    'Week 15 picks lock Thursday, December 17, at 7:10 PM Central, five minutes before San Francisco at the Chargers. A missing pick still costs a life, and there are only four left.',
 }
 
 export function LeagueMessage({ week }: { week: number }) {
-  if (week < 1 || week > 14) return null
-  const note = WEEK_14_PICKS
+  if (week < 1 || week > 15) return null
+  const note = WEEK_14_REVIEW
 
   return (
     <section className="card border-sky-400/25 p-5 md:p-6" aria-labelledby="league-message-title">
