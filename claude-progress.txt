@@ -30,3 +30,8 @@ BLOCKED: none
 TESTS  : vitest 555 → 553 passed, 7 skipped (graveyardPreview's tests folded into graveyardStage's); new: graveyardStage, 5 GraveMarker. Playwright full suite green locally.
 NEXT   : after merge, check the published home page at desktop and phone widths: two graves staged, every small grave with a face and full name.
 BLOCKED: none
+
+2026-12-14 — Claude Opus 5.5 (Noah) — ZT-20, the week 14 review. ESPN read 2026-12-14: CHI 29–23 at MIA (Cindy, Tracy), DET 31–24 over TEN (Dominic); nobody lost a life. Still three alive: Cindy 2 lives, Dominic 1, Tracy 1; 27 headstones; no epitaphs. PIT at JAX (Monday night, picked by nobody) not yet played. New note WEEK_14_REVIEW (shown weeks 1–15): four short paragraphs + the week 15 lock callout. Pinned 14 week 14 finals and the scoring plays of CHI–MIA and TEN–DET; every claim asserted in leagueMessageFacts (last-life streaks Dominic 9, Tracy 8; margins Cindy +164, Dominic +145, Tracy +123). Checked in a production Pages build at 390x844 and 1280x900: no overflow, nothing clipped. Registry commish-message-beyond re-described and its verification run.
+TESTS  : validate green (552 passed, 7 skipped); api:build green; Playwright full suite 141 passed, 2 skipped; quality-sweep clean.
+NEXT   : review and QA, then merge; pin PIT at JAX once played; week 15 picks before the Thursday, December 17 lock.
+BLOCKED: none

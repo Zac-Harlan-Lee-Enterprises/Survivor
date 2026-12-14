@@ -249,6 +249,22 @@ export const FINALS: Record<string, [number, number]> = {
   '2026-w13-CAR-at-MIN': [17, 30],
   '2026-w13-BUF-at-NE': [24, 26],
   '2026-w13-HOU-at-PIT': [10, 13],
+  // Week 14, read 2026-12-14: every picked game final; PIT at JAX (Monday
+  // night, picked by nobody) not yet played.
+  '2026-w14-MIN-at-NE': [10, 9],
+  '2026-w14-ATL-at-CLE': [13, 27],
+  '2026-w14-TEN-at-DET': [24, 31],
+  '2026-w14-CHI-at-MIA': [29, 23],
+  '2026-w14-DEN-at-NYJ': [24, 22],
+  '2026-w14-IND-at-PHI': [27, 0],
+  '2026-w14-HOU-at-WAS': [19, 22],
+  '2026-w14-NO-at-CAR': [35, 52],
+  '2026-w14-TB-at-BAL': [33, 32],
+  '2026-w14-LAC-at-LV': [41, 18],
+  '2026-w14-KC-at-CIN': [20, 30],
+  '2026-w14-LAR-at-SF': [12, 27],
+  '2026-w14-NYG-at-SEA': [10, 38],
+  '2026-w14-BUF-at-GB': [40, 37],
 }
 
 /**
@@ -767,6 +783,37 @@ export const SCORING: Record<string, ScoringPlay[]> = {
       'Reggie Virgil 91 Yd pass from Kedon Slovis (Two-Point Pass Conversion Failed)',
     ],
     [4, '1:12', 'ARI', [38, 39], 'Chad Ryland 32 Yd Field Goal'],
+  ],
+  // Week 14, read 2026-12-14.
+  '2026-w14-CHI-at-MIA': [
+    [1, '12:07', 'CHI', [3, 0], 'Cairo Santos 41 Yd Field Goal'],
+    [1, '7:17', 'MIA', [3, 3], 'Daniel Carlson 26 Yd Field Goal'],
+    [1, '4:36', 'CHI', [10, 3], 'Kalif Raymond 30 Yd pass from Caleb Williams (Cairo Santos Kick)'],
+    [2, '12:30', 'CHI', [16, 3], 'Kyle Monangai 1 Yd Rush (Cairo Santos PAT Failed)'],
+    [2, '3:43', 'MIA', [16, 10], 'Jaylen Wright 6 Yd Rush (Daniel Carlson Kick)'],
+    [2, '1:14', 'CHI', [19, 10], 'Cairo Santos 43 Yd Field Goal'],
+    [2, '0:00', 'MIA', [19, 13], 'Daniel Carlson 52 Yd Field Goal'],
+    [
+      3,
+      '12:37',
+      'CHI',
+      [26, 13],
+      'Luther Burden III 58 Yd pass from Caleb Williams (Cairo Santos Kick)',
+    ],
+    [3, '8:46', 'MIA', [26, 20], 'Caleb Douglas 17 Yd pass from Kyle McCord (Daniel Carlson Kick)'],
+    [4, '3:20', 'CHI', [29, 20], 'Cairo Santos 40 Yd Field Goal'],
+    [4, '1:13', 'MIA', [29, 23], 'Daniel Carlson 26 Yd Field Goal'],
+  ],
+  '2026-w14-TEN-at-DET': [
+    [1, '3:29', 'DET', [0, 7], 'Jared Goff 1 Yd Rush (Jake Bates Kick)'],
+    [2, '13:35', 'DET', [0, 14], 'Amon-Ra St. Brown 3 Yd pass from Jared Goff (Jake Bates Kick)'],
+    [2, '5:48', 'TEN', [7, 14], 'Carnell Tate 3 Yd pass from Cam Ward (Joey Slye Kick)'],
+    [2, '0:57', 'DET', [7, 17], 'Jake Bates 58 Yd Field Goal'],
+    [2, '0:00', 'TEN', [10, 17], 'Joey Slye 31 Yd Field Goal'],
+    [3, '9:37', 'DET', [10, 24], 'Jameson Williams 8 Yd pass from Jared Goff (Jake Bates Kick)'],
+    [3, '4:17', 'DET', [10, 31], 'Jameson Williams 3 Yd Rush (Jake Bates Kick)'],
+    [4, '9:33', 'TEN', [17, 31], 'Tony Pollard 4 Yd Rush (Joey Slye Kick)'],
+    [4, '1:56', 'TEN', [24, 31], 'Tony Pollard 4 Yd pass from Cam Ward (Joey Slye Kick)'],
   ],
 }
 

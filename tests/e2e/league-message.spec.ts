@@ -31,16 +31,13 @@ test.describe('word from the commissioner', () => {
   })
 
   /**
-   * The callout is the one part somebody will come back to: when the picked
-   * games kick off, when week 15 locks, and what a missing pick costs.
+   * The callout is the one part somebody will come back to: when week 15
+   * locks, and what a missing pick costs.
    */
-  test('tells everyone when the games kick off, when week 15 locks, and what missing costs', async ({
-    page,
-  }) => {
+  test('tells everyone when week 15 locks, and what missing costs', async ({ page }) => {
     await resetDemo(page)
     const note = page.locator('section[aria-labelledby="league-message-title"]')
     await expect(note).toBeVisible()
-    await expect(note).toContainText(/kick off Sunday, December 13, at noon Central/i)
     await expect(note).toContainText(/Week 15 picks lock Thursday, December 17, at 7:10 PM/i)
     await expect(note).toContainText(/costs a life/i)
   })
