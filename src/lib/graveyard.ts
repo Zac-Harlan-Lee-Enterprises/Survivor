@@ -18,25 +18,30 @@ export function funeralWeek(evaluation: SeasonEvaluation): number {
 }
 
 /**
- * Splits the fallen for the league page's graveyard.
+ * Splits the fallen for the league page's graveyard, in one pass.
  *
- * Fresh graves are this week's dead, every one of them; everyone who died in
- * an earlier week is an old grave. A week with fresh graves, only they play
- * a funeral and the old ones are plain stones under them; a week without,
- * every grave plays its funeral when it is scrolled to (the commissioner's
- * decisions, 2026-11-25 and 26: weeks without a death had left the graveyard
- * a row of bare stones, but the new dead do not share their week). Standings arrive with the most recently
- * eliminated first, and both lists keep that order.
+ * `latest` is the stage: the dead of the most recent week in which anyone was
+ * eliminated, every one of them and nobody else (the commissioner's decision,
+ * 2026-12-13: a week nobody died, the stage had filled a row of three from older
+ * weeks too). They play a funeral; `earlier`, everyone else who has fallen, are
+ * small stones under them. `fresh` says the stage is the week on stage's own dead
+ * (`funeralWeek`), which titles the section "Fresh graves". Nobody can be out
+ * later than the week on stage, so in a week with deaths the stage is exactly
+ * that week's dead. Standings arrive with the most recently eliminated first,
+ * and both lists keep that order.
  */
-export function graveyardPreview(evaluation: SeasonEvaluation): {
-  fresh: PlayerStanding[]
-  old: PlayerStanding[]
+export function graveyardStage(evaluation: SeasonEvaluation): {
+  latest: PlayerStanding[]
+  earlier: PlayerStanding[]
+  fresh: boolean
 } {
-  const week = funeralWeek(evaluation)
   const fallen = evaluation.standings.filter((s) => s.status === 'eliminated')
+  const week = Math.max(...fallen.map((s) => s.eliminatedWeek ?? -Infinity))
+  const latest = fallen.filter((s) => s.eliminatedWeek === week)
   return {
-    fresh: fallen.filter((s) => s.eliminatedWeek === week),
-    old: fallen.filter((s) => s.eliminatedWeek !== week),
+    latest,
+    earlier: fallen.filter((s) => s.eliminatedWeek !== week),
+    fresh: latest.length > 0 && week === funeralWeek(evaluation),
   }
 }
 

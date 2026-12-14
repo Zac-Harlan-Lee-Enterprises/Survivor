@@ -45,7 +45,7 @@ const RAIN = Array.from({ length: 70 }, (_, i) => {
 
 /**
  * He arrives. When the funerals he waits for are over (`after`: this week's
- * dead, or the top row of the graveyard when nobody died) and the graves are on
+ * dead, or the latest dead of the graveyard when nobody died) and the graves are on
  * screen, the world stops for him: everything drains to grey and goes nearly
  * dark, rain falls and then hangs frozen in the air, every other animation on
  * the page holds still. Death walks in, unhurried, in a black suit, his hand

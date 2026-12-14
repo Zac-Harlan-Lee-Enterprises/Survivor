@@ -37,7 +37,7 @@ import { citationFor } from '@/lib/citations'
 import { formatKickoff } from '@/lib/time'
 import { getConfig } from '@/config/env'
 import { cn } from '@/lib/cn'
-import { deathAct, graveyardPreview } from '@/lib/graveyard'
+import { deathAct, graveyardStage } from '@/lib/graveyard'
 
 export function LeagueHome() {
   const tz = useLeagueTimeZone()
@@ -51,14 +51,11 @@ export function LeagueHome() {
     (s) => s.status === 'champion' || s.status === 'co-champion',
   )
   const finalists = evaluation.standings.filter((s) => s.status === 'finalist')
-  // A week with new dead, only they get a funeral and the older graves are plain
-  // stones under them. A week without, every grave plays its funeral.
-  const { fresh: freshGraves, old: oldGraves } = graveyardPreview(evaluation)
-  const graveyard = [...freshGraves, ...oldGraves]
-  // Only the week's dead get a full funeral. A week nobody died, the most recent
-  // row stands in so Death still has graves to wait for; the rest are small stones.
-  const staged = freshGraves.length > 0 ? freshGraves : oldGraves.slice(0, GRAVES_PER_ROW)
-  const plain = freshGraves.length > 0 ? oldGraves : oldGraves.slice(GRAVES_PER_ROW)
+  // Only the latest dead get a full funeral: the week's own ("Fresh graves"), or,
+  // a week nobody died, those of the most recent week anyone did. The rest are
+  // small stones. One split of the fallen (graveyardStage) drives all of it.
+  const { latest: staged, earlier: plain, fresh } = graveyardStage(evaluation)
+  const fallenCount = staged.length + plain.length
   // The hero reports the LIVE week — next kickoff, deadline, whether picks are
   // open — so it must not follow the week someone is browsing.
   const currentWeekGames = snapshot.games
@@ -355,14 +352,14 @@ export function LeagueHome() {
         )}
       </section>
 
-      {/* Graveyard: this week's dead (or the latest few) get their funeral; the rest are small stones. */}
-      {graveyard.length > 0 && (
+      {/* Graveyard: the latest dead get their funeral; the rest are small stones. */}
+      {fallenCount > 0 && (
         <section aria-labelledby="grave-title">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-x-4">
             <h2 id="grave-title" className="flex items-center gap-2 text-3xl text-ink-50">
               <Skull className="h-6 w-6 text-flag-400" aria-hidden="true" />{' '}
-              {freshGraves.length > 0 ? 'Fresh graves' : 'Survivor graveyard'}{' '}
-              <span className="text-ink-400">({graveyard.length})</span>
+              {fresh ? 'Fresh graves' : 'Survivor graveyard'}{' '}
+              <span className="text-ink-400">({fallenCount})</span>
             </h2>
             <Link
               to="/leaderboard#graveyard"
@@ -371,7 +368,7 @@ export function LeagueHome() {
               Pay respects →
             </Link>
           </div>
-          {/* The stage: this week's dead, or the most recent row in a week nobody died. */}
+          {/* The stage: the dead of the most recent week anyone died. */}
           <div className="relative mx-auto max-w-4xl">
             <ul className="grid grid-cols-1 gap-6 py-6 sm:grid-cols-2 lg:grid-cols-3">
               {staged.map((s, i) => (
@@ -389,7 +386,7 @@ export function LeagueHome() {
               ))}
             </ul>
             {/* When the first funerals are over, Death arrives: this week's dead,
-                or the top row when nobody died. A week without a life lost he
+                or the latest dead when nobody died. A week without a life lost he
                 checks his watch; a week with one, he dances. */}
             <DeathArrives after={staged} act={deathAct(evaluation)} />
           </div>

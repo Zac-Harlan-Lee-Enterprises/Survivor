@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { COMMISSIONER, resetDemo, setDemoClock, signInAs } from './helpers'
-import { FINALS, season } from '../unit/seasonFacts'
+import { FINALS, eliminatedWeekOf, season } from '../unit/seasonFacts'
 
 /**
  * When someone loses their last life they become a headstone, and the stone
@@ -73,6 +73,10 @@ async function buryNate(page: Page) {
   await page.goto('./#/')
 }
 
+/** How many the pinned finals put out in `week`, read through `through`. */
+const diedIn = (week: number, through: number) =>
+  season.profiles.filter((p) => eliminatedWeekOf(p.playerId, through) === week).length
+
 /**
  * The real weeks 1–11, on the Tuesday after week 11: nobody has lost a life
  * since week 7, so there is no fresh grave, only the graveyard, all 25 of it.
@@ -97,10 +101,10 @@ async function weekNobodyLostALife(page: Page) {
   await expect(graves.getByRole('heading', { name: /survivor graveyard/i })).toBeVisible({
     timeout: 60_000,
   })
-  // All 25 of the dead are on the page; the latest row has a funeral to play, face and all,
-  // and the rest are small stones under it.
+  // All 25 of the dead are on the page; the dead of the latest week anyone died (week 7)
+  // have a funeral to play, face and all, and the rest are small stones under them.
   const stones = graves.locator('[data-funeral]')
-  await expect(stones).toHaveCount(3, { timeout: 60_000 })
+  await expect(stones).toHaveCount(diedIn(7, 11), { timeout: 60_000 })
   await expect(graves.getByRole('img', { name: /^Headstone of/ })).toHaveCount(25)
   return { graves, stones }
 }
@@ -441,7 +445,7 @@ test.describe('the graveyard', () => {
     }
   })
 
-  test('in a week nobody lost a life, the latest row still plays its funeral and Death checks his watch', async ({
+  test('in a week nobody lost a life, the latest dead still play their funerals and Death checks his watch', async ({
     page,
   }) => {
     test.slow()
@@ -453,12 +457,12 @@ test.describe('the graveyard', () => {
     const { graves, stones } = await weekNobodyLostALife(page)
     expect(film, 'no sheet is fetched before the graveyard is scrolled to').toEqual([])
     await expect(graves.getByRole('img', { name: /^Headstone of/ })).toHaveCount(25)
-    // The top row plays when it is scrolled to; a grave further down waits its turn.
-    for (const stone of (await stones.all()).slice(0, 3)) {
+    // The latest dead play when they are scrolled to; a grave further down waits its turn.
+    for (const stone of await stones.all()) {
       await stone.scrollIntoViewIfNeeded()
       await expect(stone).not.toHaveAttribute('data-funeral', 'waiting', { timeout: 10_000 })
     }
-    // When the top row's funerals are over he comes, and this week he takes out his watch.
+    // When their funerals are over he comes, and this week he takes out his watch.
     const scene = page.locator('.death-scene')
     await expect(scene).toHaveAttribute('data-death', 'arriving', { timeout: 45_000 })
     const sprite = scene.locator('canvas.death-sprite')
@@ -480,7 +484,7 @@ test.describe('the graveyard', () => {
     test.slow()
     await page.route('**/death/*.webp', (route) => route.abort())
     const { stones } = await weekNobodyLostALife(page)
-    for (const stone of (await stones.all()).slice(0, 3)) {
+    for (const stone of await stones.all()) {
       await stone.scrollIntoViewIfNeeded()
       await expect(stone).not.toHaveAttribute('data-funeral', 'waiting', { timeout: 10_000 })
     }
