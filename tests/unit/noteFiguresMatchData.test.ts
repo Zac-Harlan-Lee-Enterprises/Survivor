@@ -131,6 +131,15 @@ const weekdayOf = (iso: string) =>
   new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', weekday: 'long' }).format(
     new Date(iso),
   )
+/** Funerals the reviewed week could have held (last-life players who picked), and did hold. */
+const funerals = () => {
+  const before = livesAfter(THROUGH - 1)
+  return {
+    pencilled: [...before].filter(([name, lives]) => lives === 1 && pickOf(name, THROUGH) !== null)
+      .length,
+    buried: [...before].filter(([name, lives]) => lives > 0 && after.get(name) === 0).length,
+  }
+}
 const survivors = () => [...after.values()].filter((l) => l > 0).length
 const totalLives = () => [...after.values()].reduce((a, b) => a + b, 0)
 const startingLives = 3
@@ -496,21 +505,23 @@ export function checkParagraph(paragraph: string): Figure[] {
   take(new RegExp(`\\b${NUM} funerals?\\b`), (m) => {
     const n = count(m[1]!)
     if (Number.isNaN(n)) return []
-    const pencilled = [...livesAfter(THROUGH - 1).entries()].filter(
-      ([name, lives]) => lives === 1 && pickOf(name, THROUGH) !== null,
-    ).length
-    const buried = [...livesAfter(THROUGH - 1).entries()].filter(
-      ([name, lives]) => lives > 0 && after.get(name) === 0,
-    ).length
+    const { pencilled, buried } = funerals()
+    // Pencilled in (planned, expected) funerals are the last-life players who picked; any other
+    // funerals are the ones the week held.
+    const planned = /\b(pencil\w*|booked|expected|could|would|might|planned)\b/i.test(
+      sentenceOf(m.index),
+    )
+    const want = planned ? pencilled : buried
     return [
-      {
-        ...expectEq('funerals', m, 1, m[1]!, n === pencilled || n === buried, true, 'funerals'),
-        ...(n === pencilled || n === buried
-          ? {}
-          : {
-              problem: `funerals: the note says ${m[1]}, the data gives ${pencilled} pencilled in or ${buried} held`,
-            }),
-      },
+      expectEq(
+        'funerals',
+        m,
+        1,
+        m[1]!,
+        n,
+        want,
+        planned ? 'funerals pencilled in' : 'funerals held',
+      ),
     ]
   })
 
@@ -548,7 +559,14 @@ export function checkParagraph(paragraph: string): Figure[] {
       if (Number.isNaN(n)) return []
       const games = gamesNamedIn(paragraph)
       const quarter = quarterOf(m[2]!)
-      const teams = teamsMentioned(sentenceOf(m.index))
+      const sentence = sentenceOf(m.index)
+      // A clock in the sentence names the scoring play, and so the team being counted.
+      const clock = /(?<![\d:])(\d{1,2}:\d{2})(?! ?[AP]M)/.exec(sentence)?.[1]
+      const named = teamsMentioned(sentence)
+      const byClock = named.filter((t) =>
+        games.some((g) => (SCORING[g.id] ?? []).some(([, c, team]) => c === clock && team === t)),
+      )
+      const teams = byClock.length ? byClock : named
       const ok = teams.some((t) => playsBy(games, t, quarter).length === n)
       const problem = `${m[1]} in the ${m[2]} quarter: no team named in the sentence scored ${n} times then`
       return [
@@ -790,6 +808,50 @@ describe('the commissioner’s note: its figures match the results data', () => 
       /"three".*no check covers/,
     )
     expect(problems('No one knows. One of them does.')).toEqual([])
+  })
+
+  it('does not take "once" for "twice" because the other team scored once', () => {
+    // Find a quarter of a reviewed-week game where one team scored once and the other twice.
+    const found = season.games
+      .filter((g) => g.week === THROUGH && SCORING[g.id])
+      .flatMap((g) =>
+        [1, 2, 3, 4].flatMap((q) =>
+          [
+            [g.awayTeamId, g.homeTeamId],
+            [g.homeTeamId, g.awayTeamId],
+          ].map(([x, y]) => ({
+            g,
+            q,
+            x: x!,
+            y: y!,
+            a: playsBy([g], x!, q),
+            b: playsBy([g], y!, q),
+          })),
+        ),
+      )
+      .find((c) => (c.a.length === 2 && c.b.length === 1) || (c.a.length === 1 && c.b.length === 2))
+    expect(found, 'no quarter where one team scored once and the other twice').toBeDefined()
+    const { q, x, y, a } = found!
+    const loc = (id: string) => NFL_TEAMS.find((t) => t.id === id)!.location
+    const say = (word: string) =>
+      `${loc(x)} beat ${loc(y)} after scoring ${word} in the ${ORDINALS[q - 1]} quarter, the last with ${a.at(-1)![1]}.`
+    const right = a.length === 2 ? 'twice' : 'once'
+    const wrong = a.length === 2 ? 'once' : 'twice'
+    expect(problems(say(right))).toEqual([])
+    expect(problems(say(wrong)).join('\n')).toMatch(/times then/)
+  })
+
+  it('tells funerals held from funerals pencilled in', () => {
+    const { pencilled, buried } = funerals()
+    const held = (n: number) => `Death held ${WORDS[n]} funerals this week.`
+    const planned = (n: number) => `Death had pencilled in ${WORDS[n]} funerals.`
+    expect(problems(held(buried))).toEqual([])
+    expect(problems(planned(pencilled))).toEqual([])
+    // The other count, when the two differ, is wrong in the other sentence; else one more is.
+    expect(problems(held(pencilled === buried ? buried + 1 : pencilled)).length).toBeGreaterThan(0)
+    expect(problems(planned(pencilled === buried ? pencilled + 1 : buried)).length).toBeGreaterThan(
+      0,
+    )
   })
 
   it('holds the lock rule to the weekday and the month, not only the time', () => {
