@@ -869,21 +869,30 @@ describe('the tiebreaker names the step that settled it', () => {
 
   it('lives left, first', () => {
     const r = breakTieWithStep([entry('a', 3, [18, 1]), entry('b', 2, [18, 30])], 18)
-    expect(r).toEqual({ winners: ['a'], step: 'lives' })
+    expect(r).toEqual({ winners: ['a'], step: 'lives', contenders: ['a', 'b'] })
   })
   it('then the season margin', () => {
     const r = breakTieWithStep(
       [entry('a', 2, [17, 9], [18, 1]), entry('b', 2, [17, 1], [18, 1])],
       18,
     )
-    expect(r).toEqual({ winners: ['a'], step: 'season-margin' })
+    expect(r).toEqual({ winners: ['a'], step: 'season-margin', contenders: ['a', 'b'] })
+  })
+  it('contenders leave out a player with fewer lives when a margin decides', () => {
+    const r = breakTieWithStep(
+      [entry('a', 2, [17, 9], [18, 1]), entry('b', 2, [17, 1], [18, 1]), entry('c', 1, [17, 50])],
+      18,
+    )
+    expect(r.step).toBe('season-margin')
+    expect(r.winners).toEqual(['a'])
+    expect(r.contenders).toEqual(['a', 'b'])
   })
   it('then the final week alone', () => {
     const r = breakTieWithStep(
       [entry('a', 2, [17, 10], [18, 3]), entry('b', 2, [17, 6], [18, 7])],
       18,
     )
-    expect(r).toEqual({ winners: ['b'], step: 'final-week-margin' })
+    expect(r).toEqual({ winners: ['b'], step: 'final-week-margin', contenders: ['a', 'b'] })
   })
   it('a dead heat on all three is left to the commissioner', () => {
     const r = breakTieWithStep([entry('a', 2, [18, 4]), entry('b', 2, [18, 4])], 18)
