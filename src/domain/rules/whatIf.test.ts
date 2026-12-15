@@ -553,6 +553,62 @@ describe('projectWeek: a margin that does not exist yet', () => {
     expect(both.undecidedIds).toEqual([])
   })
 
+  it('names as undecided only the players level on lives, not one with fewer', () => {
+    const s = scenario()
+      .weeks(17, 18)
+      .withSettings({ simultaneousEliminationPolicy: 'play-it-out' })
+      .player('ann', { livesOverride: 2 })
+      .player('bob')
+      .player('cat')
+      .game(17, 'GB', 'CHI', { final: 'GB', score: [20, 10] })
+      .game(17, 'DEN', 'KC', { final: 'DEN', score: [11, 10] })
+      .game(17, 'LAR', 'SEA', { final: 'LAR', score: [13, 10] })
+      .game(18, 'DAL', 'PHI')
+      .game(18, 'NE', 'NYJ')
+      .game(18, 'MIA', 'BUF')
+      .pick('ann', 17, 'GB')
+      .pick('bob', 17, 'DEN')
+      .pick('cat', 17, 'LAR')
+      .pick('ann', 18, 'DAL')
+      .pick('bob', 18, 'NE')
+      .pick('cat', 18, 'MIA')
+      .build()
+    const p = projectWeek(s, { now: locked })
+    const all = p.scenarios!.find((x) => Object.values(x.results).every((r) => r === 'home'))!
+    expect(all.tiebreak).toBe('margin-pending')
+    expect(all.championIds).toEqual([])
+    expect([...all.undecidedIds].sort()).toEqual(['bob', 'cat'])
+  })
+
+  it('does not wait on the unscored game of a player with fewer lives', () => {
+    const s = scenario()
+      .weeks(17, 18)
+      .withSettings({ simultaneousEliminationPolicy: 'play-it-out' })
+      .player('ann', { livesOverride: 2 })
+      .player('bob')
+      .player('cat')
+      .game(17, 'GB', 'CHI', { final: 'GB', score: [20, 10] })
+      .game(17, 'DEN', 'KC', { final: 'DEN', score: [11, 10] })
+      .game(17, 'LAR', 'SEA', { final: 'LAR', score: [13, 10] })
+      .game(18, 'DAL', 'PHI')
+      .game(18, 'NE', 'NYJ', { final: 'NE', score: [20, 10] })
+      .game(18, 'MIA', 'BUF', { final: 'MIA', score: [13, 10] })
+      .pick('ann', 17, 'GB')
+      .pick('bob', 17, 'DEN')
+      .pick('cat', 17, 'LAR')
+      .pick('ann', 18, 'DAL')
+      .pick('bob', 18, 'NE')
+      .pick('cat', 18, 'MIA')
+      .build()
+    const p = projectWeek(s, { now: locked })
+    const all = p.scenarios!.find((x) => Object.values(x.results).every((r) => r === 'home'))!
+    // Bob and Cat are level on lives and both their games are scored: the margin is
+    // known, whatever Ann's open game does.
+    expect(all.tiebreak).not.toBe('margin-pending')
+    expect(all.undecidedIds).toEqual([])
+    expect(all.championIds).toHaveLength(1)
+  })
+
   it('says why the scenario list is missing', () => {
     const sealed = base().players('ann', 'bob').game(W, 'GB', 'CHI').pick('ann', W, 'GB').build()
     sealed.hiddenPicks = [{ playerId: 'bob', week: W }]

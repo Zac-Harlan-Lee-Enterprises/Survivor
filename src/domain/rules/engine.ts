@@ -109,10 +109,17 @@ export interface SeasonEvaluation {
   decidedWeek: number | null
   /**
    * How the final-week tiebreaker went, when the season was decided by it: the
-   * players it was between, and the step that settled it. `commissioner-decision`
-   * when a recorded decision overrides. Null when no tiebreak was needed.
+   * players it was between (`candidates`), the ones still level when the step that
+   * settled it began (`contenders`: for a point-margin step, those level on lives,
+   * since only they can win on margin), and the step that settled it.
+   * `commissioner-decision` when a recorded decision overrides. Null when no
+   * tiebreak was needed.
    */
-  tiebreak: { candidates: string[]; step: TiebreakStep | 'commissioner-decision' } | null
+  tiebreak: {
+    candidates: string[]
+    contenders: string[]
+    step: TiebreakStep | 'commissioner-decision'
+  } | null
   evaluatedAt: string
 }
 
@@ -171,19 +178,22 @@ export type TiebreakStep = 'lives' | 'season-margin' | 'final-week-margin' | 'de
 export function breakTieWithStep(
   entries: TiebreakEntry[],
   finalWeek: number,
-): { winners: string[]; step: TiebreakStep } {
+): { winners: string[]; step: TiebreakStep; contenders: string[] } {
   const keys: [TiebreakStep, (e: TiebreakEntry) => number][] = [
     ['lives', (e) => e.livesLeft],
     ['season-margin', (e) => seasonMargin(e.history)],
     ['final-week-margin', (e) => seasonMargin(e.history.filter((h) => h.week === finalWeek))],
   ]
   let level = entries
+  // Who is still level going into the step: for a margin step, those level on lives.
+  let contenders = entries.map((e) => e.playerId)
   for (const [step, key] of keys) {
+    if (step === 'season-margin') contenders = level.map((e) => e.playerId)
     const best = Math.max(...level.map(key))
     level = level.filter((e) => key(e) === best)
-    if (level.length === 1) return { winners: level.map((e) => e.playerId), step }
+    if (level.length === 1) return { winners: level.map((e) => e.playerId), step, contenders }
   }
-  return { winners: level.map((e) => e.playerId), step: 'dead-heat' }
+  return { winners: level.map((e) => e.playerId), step: 'dead-heat', contenders }
 }
 
 export function applyGameOverrides(games: NFLGame[], overrides: LeagueGameOverride[]): NFLGame[] {
@@ -542,7 +552,7 @@ export function evaluateSeason(
           ws.week,
         )
         const leaders = broken.winners
-        tiebreak = { candidates: [...candidates], step: broken.step }
+        tiebreak = { candidates: [...candidates], contenders: broken.contenders, step: broken.step }
         decidedWeek = ws.week
         if (leaders.length === 1) championIds = leaders
         else finalistIds = leaders
@@ -567,6 +577,7 @@ export function evaluateSeason(
     championIds = [...decision.championPlayerIds]
     tiebreak = {
       candidates: tiebreak?.candidates ?? [...decision.championPlayerIds],
+      contenders: tiebreak?.contenders ?? [...decision.championPlayerIds],
       step: 'commissioner-decision',
     }
     if (decidedWeek === null) decidedWeek = currentWeek
