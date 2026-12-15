@@ -2,6 +2,7 @@ import {
   applyGameResult,
   applyGameResults,
   evaluateSeason,
+  isPickLocked,
   redactPicks,
   redactSnapshot,
   validatePick,
@@ -765,18 +766,14 @@ export function createDemoNFLProvider(
       // A pick whose game has already been played or started is not moved to a
       // game that has not: refuse and name them. The commissioner can correct
       // such a pick explicitly instead.
-      const nowIso = ctx.clock.now().toISOString()
+      // "Started" is the rules engine's call (isPickLocked), not a copy of it.
+      const now = ctx.clock.now()
       const started = snap.picks
         .filter((p) => {
           if (p.week !== week) return false
           const next = incoming.find((g) => g.homeTeamId === p.teamId || g.awayTeamId === p.teamId)
-          const old = snap.games.find((g) => g.id === p.gameId)
-          return (
-            next &&
-            next.id !== p.gameId &&
-            old &&
-            (old.status !== 'scheduled' || old.kickoffAt <= nowIso)
-          )
+          const old = snap.games.find((g) => g.id === p.gameId) ?? null
+          return Boolean(next && next.id !== p.gameId && isPickLocked(old, now))
         })
         .map(
           (p) =>

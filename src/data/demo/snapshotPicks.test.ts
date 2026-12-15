@@ -190,6 +190,41 @@ describe('putSchedule keeps every pick pointing at a game', () => {
     )
   })
 
+  it('keeps a pick on a final game when the new schedule keeps that game id', async () => {
+    const start = base()
+    const picked = start.picks.find((p) => p.week === WEEK)!
+    start.games = start.games.map((g) => (g.id === picked.gameId ? { ...g, status: 'final' } : g))
+    const h = harness(null, start)
+    await h.provider.putSchedule!(SEASON, WEEK, week1())
+    expect(h.store.snapshot().picks.find((p) => p.id === picked.id)?.gameId).toBe(picked.gameId)
+  })
+
+  it('does not refuse for a final-game pick in another week', async () => {
+    const start = base()
+    const other = otherWeekPick(start, start.picks.find((p) => p.week === WEEK)!.teamId)
+    start.picks.push(other)
+    start.games = start.games.map((g) => (g.id === other.gameId ? { ...g, status: 'final' } : g))
+    const h = harness(null, start)
+    await expect(h.provider.putSchedule!(SEASON, WEEK, renamed())).resolves.toBeDefined()
+    expect(h.store.snapshot().picks.find((p) => p.id === other.id)?.gameId).toBe(other.gameId)
+  })
+
+  it('moves a pick off a cancelled game to its team new game', async () => {
+    const start = base()
+    const picked = start.picks.find((p) => p.week === WEEK)!
+    start.games = start.games.map((g) =>
+      g.id === picked.gameId ? { ...g, status: 'cancelled' } : g,
+    )
+    const h = harness(null, start)
+    const incoming = renamed()
+    await h.provider.putSchedule!(SEASON, WEEK, incoming)
+    const moved = h.store.snapshot().picks.find((p) => p.id === picked.id)!
+    const game = incoming.find(
+      (g) => g.homeTeamId === picked.teamId || g.awayTeamId === picked.teamId,
+    )!
+    expect(moved.gameId).toBe(game.id)
+  })
+
   it('accepts a replace that keeps every pick covered', async () => {
     const h = harness()
     const incoming = week1().map((g) => ({ ...g, kickoffAt: '2026-09-13T18:30:00.000Z' }))
