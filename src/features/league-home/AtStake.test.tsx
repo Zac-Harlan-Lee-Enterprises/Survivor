@@ -288,6 +288,35 @@ describe('AtStake', () => {
     for (const li of pending) expect(li.textContent).not.toMatch(/wins the league/)
   })
 
+  it('does not call a player with fewer lives level with the others', () => {
+    const snap = scenario()
+      .weeks(17, 18)
+      .withSettings({ simultaneousEliminationPolicy: 'play-it-out' })
+      .player('ann', { livesOverride: 2 })
+      .player('bob')
+      .player('cat')
+      .game(17, 'GB', 'CHI', { final: 'GB', score: [20, 10] })
+      .game(17, 'DEN', 'KC', { final: 'DEN', score: [11, 10] })
+      .game(17, 'LAR', 'SEA', { final: 'LAR', score: [13, 10] })
+      .game(18, 'DAL', 'PHI')
+      .game(18, 'NE', 'NYJ')
+      .game(18, 'MIA', 'BUF')
+      .pick('ann', 17, 'GB')
+      .pick('bob', 17, 'DEN')
+      .pick('cat', 17, 'LAR')
+      .pick('ann', 18, 'DAL')
+      .pick('bob', 18, 'NE')
+      .pick('cat', 18, 'MIA')
+      .build()
+    const now = new Date(new Date(kickoffFor(18)).getTime() - 2 * 60_000)
+    wrap(<AtStake projection={projectWeek(snap, { now })} profileOf={profileOf} tz="UTC" />)
+    const text = screen.getByTestId('scenarios').textContent ?? ''
+    // Every pick wins: Ann is on 2 lives and the others on 3, so only Bob and Cat are level.
+    expect(text).toContain(
+      'Cowboys win, Patriots win, Dolphins win. Bob, Cat are level on lives, and who wins is not known yet.',
+    )
+  })
+
   it('says why the list of endings is missing', () => {
     const snap = base().players('ann', 'bob').game(W, 'GB', 'CHI').pick('ann', W, 'GB').build()
     snap.hiddenPicks = [{ playerId: 'bob', week: W }]

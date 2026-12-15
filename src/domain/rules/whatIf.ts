@@ -225,11 +225,11 @@ function scenarioFrom(
   let tiebreak: TiebreakBasis | null = null
   let undecidedIds: string[] = []
   if (ev.tiebreak) {
-    const { step, candidates } = ev.tiebreak
+    const { step, contenders } = ev.tiebreak
     if (step === 'lives' || step === 'commissioner-decision') tiebreak = step
     else {
       const byId = new Map(games.map((g) => [g.id, g]))
-      const known = candidates.every((id) => {
+      const known = contenders.every((id) => {
         const pick = ev.standings
           .find((s) => s.playerId === id)
           ?.history.find((x) => x.week === week)?.pick
@@ -238,8 +238,8 @@ function scenarioFrom(
       })
       tiebreak = known ? step : 'margin-pending'
       // The engine counts a missing score as a margin of 0 and may name a winner on
-      // it. That winner is not real: report the candidates as undecided.
-      if (!known) undecidedIds = [...candidates]
+      // it. That winner is not real: report the contenders as undecided.
+      if (!known) undecidedIds = [...contenders]
     }
   }
 
