@@ -35,3 +35,8 @@ BLOCKED: none
 TESTS  : validate green (552 passed, 7 skipped); api:build green; Playwright full suite 141 passed, 2 skipped; quality-sweep clean.
 NEXT   : review and QA, then merge; pin PIT at JAX once played; week 15 picks before the Thursday, December 17 lock.
 BLOCKED: none
+
+2026-12-15 — Claude Sonnet 5.5 (Noah) — ZT-21, the note's figures are tested against the results data. New tests/unit/noteFiguresMatchData.test.ts reads the current commissioner's note (follows `const note = <NAME>` in LeagueMessage.tsx), extracts its figures (point margins, last-life streaks, grave count, scoring-play clock times, finals/scoring-play scores/records, week and lock time) and compares each to the pinned results and recorded picks; any digit no rule covers is reported as unchecked; a third test alters each figure found and requires the check to fail. Works for next week's note without edits. Each of margin, clock, graves, streak, record mutated once in the note locally: test failed, then reverted. No existing test touched.
+TESTS  : see PR.
+NEXT   : when a new kind of figure enters a note, extend checkParagraph (the unchecked-figure failure says so).
+BLOCKED: none
