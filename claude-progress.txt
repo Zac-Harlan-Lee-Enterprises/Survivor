@@ -35,3 +35,5 @@ BLOCKED: none
 TESTS  : validate green (552 passed, 7 skipped); api:build green; Playwright full suite 141 passed, 2 skipped; quality-sweep clean.
 NEXT   : review and QA, then merge; pin PIT at JAX once played; week 15 picks before the Thursday, December 17 lock.
 BLOCKED: none
+
+2026-12-15 | Claude Sonnet 5.5 | ZT-12: SeasonSnapshotSchema rejects a pick whose gameId is not in games; putSchedule refuses a game id owned by another game and a replace that would orphan a pick; syncResults refuses to orphan a pick (409, names them). Tests: src/data/demo/snapshotPicks.test.ts. NEXT: none.

@@ -672,6 +672,14 @@ export function createDemoNFLProvider(
           relinkedPicks += 1
         }
       }
+      // A pick must keep pointing at a game in the snapshot, and it is never
+      // dropped silently: refuse the whole replace and name who is affected.
+      if (orphanedPicks.length > 0)
+        throw new DataError(
+          'ORPHANED_PICKS',
+          `Not applied: week ${week}'s new slate has no game for these picks, so they would point at nothing: ${orphanedPicks.join(', ')}.`,
+          { status: 409 },
+        )
 
       store.update((d) => {
         d.snapshot.games = [
@@ -728,7 +736,40 @@ export function createDemoNFLProvider(
           })
         playing.add(g.homeTeamId).add(g.awayTeamId)
       }
+      // A game id names one game for the whole season: refuse one repeated in
+      // this write, or one that already belongs to a game in another week.
+      const snap = store.snapshot()
+      const seen = new Set<string>()
+      for (const g of incoming) {
+        const owner = snap.games.find((x) => x.id === g.id)
+        if (seen.has(g.id) || (owner && !(owner.seasonYear === seasonYear && owner.week === week)))
+          throw new DataError('VALIDATION', `Game id ${g.id} already belongs to another game.`, {
+            status: 400,
+          })
+        seen.add(g.id)
+      }
+      // Picks follow their team into the new slate; one whose team has no game
+      // would point at nothing, so refuse the write and name them.
+      const orphans = snap.picks
+        .filter((p) => p.week === week && !playing.has(p.teamId))
+        .map(
+          (p) =>
+            `${snap.profiles.find((pr) => pr.playerId === p.playerId)?.displayName ?? p.playerId} (${p.teamId})`,
+        )
+      if (orphans.length > 0)
+        throw new DataError(
+          'ORPHANED_PICKS',
+          `Not saved: week ${week}'s new schedule has no game for these picks, so they would point at nothing: ${orphans.join(', ')}.`,
+          { status: 409 },
+        )
       store.update((d) => {
+        for (const pick of d.snapshot.picks) {
+          if (pick.week !== week) continue
+          const game = incoming.find(
+            (g) => g.homeTeamId === pick.teamId || g.awayTeamId === pick.teamId,
+          )
+          if (game) pick.gameId = game.id
+        }
         const keep = d.snapshot.games.filter(
           (g) => !(g.seasonYear === seasonYear && g.week === week),
         )

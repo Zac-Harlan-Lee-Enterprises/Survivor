@@ -260,11 +260,15 @@ describe('demo live-score sync — league still on a placeholder schedule', () =
     expect(snap.picks.find((p) => p.playerId === 'maya-israel')?.gameId).toBe('2026-w01-CLE-at-JAX')
   })
 
-  it('reports a pick whose team is absent from the provider slate instead of dropping it', async () => {
+  it('refuses the replace, naming the picks, when a pick team is absent from the provider slate', async () => {
     const partial = realWeek1().filter((g) => g.homeTeamId !== 'SEA' && g.awayTeamId !== 'SEA')
     const h = harness(partial, placeholderSnapshot())
-    const r = await h.provider.syncResults!(SEASON, WEEK)
-    // Everyone riding the Seahawks is reported, not silently dropped.
-    expect(r.orphanedPicks.sort()).toEqual(playersOn('SEA').sort())
+    const before = h.store.snapshot()
+    // Everyone riding the Seahawks is named, and nothing is applied.
+    const err = await h.provider.syncResults!(SEASON, WEEK).catch((e: Error) => e)
+    expect(err).toBeInstanceOf(Error)
+    for (const who of playersOn('SEA')) expect((err as Error).message).toContain(who)
+    expect(h.store.snapshot().games).toEqual(before.games)
+    expect(h.store.snapshot().picks).toEqual(before.picks)
   })
 })
