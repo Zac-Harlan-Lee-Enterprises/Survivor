@@ -42,3 +42,8 @@ NEXT   : when a new kind of figure enters a note, extend checkParagraph (the unc
 BLOCKED: none
 
 2026-12-15 | Claude Sonnet 5.5 | ZT-12: SeasonSnapshotSchema rejects a pick whose gameId is not in games; putSchedule refuses a game id owned by another game and a replace that would orphan a pick; syncResults refuses to orphan a pick (409, names them). Tests: src/data/demo/snapshotPicks.test.ts. NEXT: none.
+
+2026-12-15 — Claude Sonnet 5.5 (Noah) — ZT-21 follow-up, count words. noteFiguresMatchData now also holds spelled-out counts to the data: funerals, "one <weekday>", "twice/N times in the <nth> quarter", "the <nth> with <clock>", "make it N scores", "<team> and <team> both won/lost"; any other count word (one..twelve, twice, both) fails as unchecked. Each altered once in the note locally: failed, reverted.
+TESTS  : see PR.
+NEXT   : when a note brings a new count phrase, extend checkParagraph (the unchecked-count-word failure says so).
+BLOCKED: none
