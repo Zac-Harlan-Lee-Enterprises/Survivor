@@ -9,9 +9,11 @@ import {
   lost,
   nameOf,
   pickOf,
+  picksIn,
   pinnedThrough,
   record,
   season,
+  winnerOf,
 } from './seasonFacts'
 
 /**
@@ -117,6 +119,18 @@ const lastLifeStreak = (name: string) => {
   }
   return n
 }
+/** A count word or number as a number: "twice" is 2, "once" 1; NaN for anything else. */
+const countWord = (raw: string): number => {
+  const w = raw.toLowerCase()
+  return w === 'twice' ? 2 : w === 'once' ? 1 : w === 'thrice' ? 3 : count(raw)
+}
+/** The scoring plays of a team in one quarter of the games given, in order. */
+const playsBy = (games: { id: string }[], team: string, quarter: number) =>
+  games.flatMap((g) => (SCORING[g.id] ?? []).filter(([q, , t]) => q === quarter && t === team))
+const weekdayOf = (iso: string) =>
+  new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', weekday: 'long' }).format(
+    new Date(iso),
+  )
 const survivors = () => [...after.values()].filter((l) => l > 0).length
 const totalLives = () => [...after.values()].reduce((a, b) => a + b, 0)
 const startingLives = 3
@@ -467,6 +481,173 @@ export function checkParagraph(paragraph: string): Figure[] {
     expectEq('graves', m, 1, m[1]!, count(m[1]!), graves(), 'graves'),
   ])
 
+  // Count words the data can answer. Each is held to the same data its digit twin would be.
+  const sentenceOf = (index: number) => {
+    const before = paragraph.slice(0, index)
+    const start = ([...before.matchAll(/[.!?]\s/g)].at(-1)?.index ?? -1) + 1
+    const end = paragraph.slice(index).search(/[.!?](\s|$)/)
+    return paragraph.slice(start, end < 0 ? undefined : index + end + 1)
+  }
+  const quarterOf = (word: string) => ORDINALS.indexOf(word) + 1
+  const nextOrdinal = (word: string) => ORDINALS[(ORDINALS.indexOf(word) + 1) % ORDINALS.length]!
+
+  // "two funerals": players on their last life going into the reviewed week who picked in it (the
+  // funerals pencilled in), or the players it eliminated.
+  take(new RegExp(`\\b${NUM} funerals?\\b`), (m) => {
+    const n = count(m[1]!)
+    if (Number.isNaN(n)) return []
+    const pencilled = [...livesAfter(THROUGH - 1).entries()].filter(
+      ([name, lives]) => lives === 1 && pickOf(name, THROUGH) !== null,
+    ).length
+    const buried = [...livesAfter(THROUGH - 1).entries()].filter(
+      ([name, lives]) => lives > 0 && after.get(name) === 0,
+    ).length
+    return [
+      {
+        ...expectEq('funerals', m, 1, m[1]!, n === pencilled || n === buried, true, 'funerals'),
+        ...(n === pencilled || n === buried
+          ? {}
+          : {
+              problem: `funerals: the note says ${m[1]}, the data gives ${pencilled} pencilled in or ${buried} held`,
+            }),
+      },
+    ]
+  })
+
+  // "one Sunday afternoon": a single day, the one every pick of the reviewed week kicked off on.
+  take(new RegExp(`\\b${NUM} (${WEEKDAYS.join('|')})\\b`), (m) => {
+    const n = count(m[1]!)
+    if (Number.isNaN(n)) return []
+    const days = new Set(picksIn(THROUGH).map((p) => weekdayOf(gamesById.get(p.gameId)!.kickoffAt)))
+    const ok = n === 1 && days.size === 1 && days.has(m[2]!)
+    return [
+      {
+        ...expectEq(
+          'days',
+          m,
+          1,
+          m[1]!,
+          ok,
+          true,
+          `picks of week ${THROUGH} kicked off on one ${m[2]}`,
+        ),
+        ...(ok
+          ? {}
+          : { problem: `"${m[0]}": the week's picks kicked off on ${[...days].join(' and ')}` }),
+      },
+    ]
+  })
+
+  // "score twice in the fourth quarter": a team named in the sentence scored that often that quarter.
+  take(
+    new RegExp(
+      `\\b(twice|once|thrice|(?:\\d+|[a-z]+(?:-[a-z]+)?)(?= times\\b)) in the (${ORDINALS.join('|')}) quarter\\b`,
+    ),
+    (m) => {
+      const n = countWord(m[1]!)
+      if (Number.isNaN(n)) return []
+      const games = gamesNamedIn(paragraph)
+      const quarter = quarterOf(m[2]!)
+      const teams = teamsMentioned(sentenceOf(m.index))
+      const ok = teams.some((t) => playsBy(games, t, quarter).length === n)
+      const problem = `${m[1]} in the ${m[2]} quarter: no team named in the sentence scored ${n} times then`
+      return [
+        {
+          kind: 'times',
+          text: m[1]!,
+          span: at(m, 1),
+          alt: m[1] === 'twice' ? 'once' : m[1] === 'once' ? 'twice' : undefined,
+          ...(ok ? {} : { problem }),
+        },
+        {
+          kind: 'quarter',
+          text: m[2]!,
+          span: at(m, 2),
+          alt: nextOrdinal(m[2]!),
+          ...(ok ? {} : { problem }),
+        },
+      ]
+    },
+  )
+
+  // "the second with 1:56 to play": the nth scoring play of that team in the quarter just named.
+  take(new RegExp(`\\bthe (${ORDINALS.join('|')}) (?=with (\\d{1,2}:\\d{2}))`), (m) => {
+    const sentence = sentenceOf(m.index)
+    const quarterWord = [...sentence.matchAll(new RegExp(`(${ORDINALS.join('|')}) quarter`, 'g'))]
+      .map((q) => q[1]!)
+      .at(-1)
+    const games = gamesNamedIn(paragraph)
+    const nth = ORDINALS.indexOf(m[1]!) + 1
+    const ok =
+      quarterWord !== undefined &&
+      teamsMentioned(sentence).some(
+        (t) => playsBy(games, t, quarterOf(quarterWord))[nth - 1]?.[1] === m[2],
+      )
+    return [
+      {
+        kind: 'nth play',
+        text: `the ${m[1]} with ${m[2]}`,
+        span: at(m, 1),
+        alt: nextOrdinal(m[1]!),
+        ...(ok
+          ? {}
+          : {
+              problem: `"the ${m[1]} with ${m[2]}": not that team's ${m[1]} scoring play of the quarter`,
+            }),
+      },
+    ]
+  })
+
+  // "to make it one score": the lead after the scoring play named in the sentence, in possessions of eight.
+  take(new RegExp(`\\bmake it ${NUM} scores?\\b`), (m) => {
+    const n = count(m[1]!)
+    if (Number.isNaN(n)) return []
+    const sentence = sentenceOf(m.index)
+    const clock = /(?<![\d:])(\d{1,2}:\d{2})(?! ?[AP]M)/.exec(sentence)?.[1]
+    const teams = teamsMentioned(sentence)
+    const play = gamesNamedIn(paragraph)
+      .flatMap((g) => SCORING[g.id] ?? [])
+      .find(([, c, t]) => c === clock && teams.includes(t))
+    const got = play ? Math.ceil(Math.abs(play[3][0] - play[3][1]) / 8) : undefined
+    return [
+      {
+        kind: 'scores',
+        text: m[1]!,
+        span: at(m, 1),
+        ...(got === n
+          ? {}
+          : { problem: `"${m[0]}": the lead after that play is ${got ?? 'unknown'} scores` }),
+      },
+    ]
+  })
+
+  // "<Team> and <Team> both won": each named team's game of the reviewed week.
+  take(
+    /\b([A-Z][a-z]+(?: [A-Z][a-z]+)?) and ([A-Z][a-z]+(?: [A-Z][a-z]+)?) both (won|lost)\b/,
+    (m) => {
+      const teams = [m[1]!, m[2]!].map((t) => teamsMentioned(t))
+      if (teams.some((t) => t.length !== 1)) return []
+      const result = (team: string) => {
+        const game = season.games.find(
+          (g) => g.week === THROUGH && (g.homeTeamId === team || g.awayTeamId === team),
+        )
+        return game && FINALS[game.id] ? (winnerOf(game.id) === team ? 'won' : 'lost') : undefined
+      }
+      const results = teams.map((t) => result(t[0]!))
+      return [
+        {
+          kind: 'both',
+          text: m[0],
+          span: at(m, 3),
+          alt: m[3] === 'won' ? 'lost' : 'won',
+          ...(results.every((r) => r === m[3])
+            ? {}
+            : { problem: `"${m[0]}": in week ${THROUGH} they ${results.join(' and ')}` }),
+        },
+      ]
+    },
+  )
+
   // Clock time: "Miami kicked a field goal with 1:13 left": a scoring play, by a team named in
   // the same sentence (else anywhere in the paragraph), in a game the paragraph names.
   take(/(?<![\d:])(\d{1,2}:\d{2})(?! ?[AP]M)(?!\d)/, (m) => {
@@ -529,6 +710,19 @@ export function checkParagraph(paragraph: string): Figure[] {
       problem: `${m[0]} is a figure no check covers: extend checkParagraph`,
     })
   }
+  // A count word no rule claims is as much a figure as a digit: report it.
+  for (const m of leftover.matchAll(
+    new RegExp(
+      `(?<!\\bno )\\b(${[...WORDS.slice(1, 13), 'twice', 'both'].join('|')})\\b(?! of\\b)`,
+      'gi',
+    ),
+  )) {
+    figures.push({
+      kind: 'unchecked count word',
+      text: m[0],
+      problem: `"${m[0]}" is a count no check covers: extend checkParagraph`,
+    })
+  }
   return figures
 }
 
@@ -589,6 +783,13 @@ describe('the commissioner’s note: its figures match the results data', () => 
 
   it('reports a figure no rule covers instead of letting it through', () => {
     expect(problems('The week ended 9999 to nothing.').join('\n')).toMatch(/9999.*no check covers/)
+  })
+
+  it('reports a count word no rule covers, and lets "no one" and "one of" be prose', () => {
+    expect(problems('Death carried three umbrellas.').join('\n')).toMatch(
+      /"three".*no check covers/,
+    )
+    expect(problems('No one knows. One of them does.')).toEqual([])
   })
 
   it('holds the lock rule to the weekday and the month, not only the time', () => {
