@@ -2,6 +2,7 @@ import {
   applyGameResult,
   applyGameResults,
   evaluateSeason,
+  isPickLocked,
   redactPicks,
   redactSnapshot,
   validatePick,
@@ -672,6 +673,14 @@ export function createDemoNFLProvider(
           relinkedPicks += 1
         }
       }
+      // A pick must keep pointing at a game in the snapshot, and it is never
+      // dropped silently: refuse the whole replace and name who is affected.
+      if (orphanedPicks.length > 0)
+        throw new DataError(
+          'ORPHANED_PICKS',
+          `Not applied: week ${week}'s new slate has no game for these picks, so they would point at nothing: ${orphanedPicks.join(', ')}.`,
+          { status: 409 },
+        )
 
       store.update((d) => {
         d.snapshot.games = [
@@ -728,7 +737,62 @@ export function createDemoNFLProvider(
           })
         playing.add(g.homeTeamId).add(g.awayTeamId)
       }
+      // A game id names one game for the whole season: refuse one repeated in
+      // this write, or one that already belongs to a game in another week.
+      const snap = store.snapshot()
+      const seen = new Set<string>()
+      for (const g of incoming) {
+        const owner = snap.games.find((x) => x.id === g.id)
+        if (seen.has(g.id) || (owner && !(owner.seasonYear === seasonYear && owner.week === week)))
+          throw new DataError('VALIDATION', `Game id ${g.id} already belongs to another game.`, {
+            status: 400,
+          })
+        seen.add(g.id)
+      }
+      // Picks follow their team into the new slate; one whose team has no game
+      // would point at nothing, so refuse the write and name them.
+      const orphans = snap.picks
+        .filter((p) => p.week === week && !playing.has(p.teamId))
+        .map(
+          (p) =>
+            `${snap.profiles.find((pr) => pr.playerId === p.playerId)?.displayName ?? p.playerId} (${p.teamId})`,
+        )
+      if (orphans.length > 0)
+        throw new DataError(
+          'ORPHANED_PICKS',
+          `Not saved: week ${week}'s new schedule has no game for these picks, so they would point at nothing: ${orphans.join(', ')}.`,
+          { status: 409 },
+        )
+      // A pick whose game has already been played or started is not moved to a
+      // game that has not: refuse and name them. The commissioner can correct
+      // such a pick explicitly instead.
+      // "Started" is the rules engine's call (isPickLocked), not a copy of it.
+      const now = ctx.clock.now()
+      const started = snap.picks
+        .filter((p) => {
+          if (p.week !== week) return false
+          const next = incoming.find((g) => g.homeTeamId === p.teamId || g.awayTeamId === p.teamId)
+          const old = snap.games.find((g) => g.id === p.gameId) ?? null
+          return Boolean(next && next.id !== p.gameId && isPickLocked(old, now))
+        })
+        .map(
+          (p) =>
+            `${snap.profiles.find((pr) => pr.playerId === p.playerId)?.displayName ?? p.playerId} (${p.teamId})`,
+        )
+      if (started.length > 0)
+        throw new DataError(
+          'PICK_GAME_STARTED',
+          `Not saved: these picks are for a game that has started or finished, and the new schedule would move them to another game: ${started.join(', ')}.`,
+          { status: 409 },
+        )
       store.update((d) => {
+        for (const pick of d.snapshot.picks) {
+          if (pick.week !== week) continue
+          const game = incoming.find(
+            (g) => g.homeTeamId === pick.teamId || g.awayTeamId === pick.teamId,
+          )
+          if (game) pick.gameId = game.id
+        }
         const keep = d.snapshot.games.filter(
           (g) => !(g.seasonYear === seasonYear && g.week === week),
         )

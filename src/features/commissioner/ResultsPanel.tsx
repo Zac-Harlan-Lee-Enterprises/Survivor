@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input, Label, Select, Textarea } from '@/components/ui/input'
 import { Notice } from '@/components/Notice'
-import { errorMessage } from '@/lib/errors'
+import { errorMessage, syncFailureText } from '@/lib/errors'
 import { formatKickoff } from '@/lib/time'
 
 /**
@@ -65,7 +65,7 @@ export function ResultsPanel() {
     } catch (err) {
       setNotice({
         tone: 'error',
-        text: `Provider unavailable: ${errorMessage(err)} Enter results manually below — the league keeps running.`,
+        text: syncFailureText(err),
       })
     } finally {
       setSyncing(false)
