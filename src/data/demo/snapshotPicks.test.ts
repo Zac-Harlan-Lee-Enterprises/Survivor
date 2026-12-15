@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SeasonSnapshotSchema, type NFLGame } from '@/domain'
 import fixture from './fixtures/demo-season.json'
+import { errorMessage, syncFailureText } from '@/lib/errors'
 import type { EspnClient } from '../nfl/espnClient'
 import { createDemoNFLProvider } from './repositories'
 import { DemoStore, DEMO_STORAGE_KEY } from './store'
@@ -87,9 +88,19 @@ describe('putSchedule keeps every pick pointing at a game', () => {
   it('refuses a game id repeated inside one write', async () => {
     const h = harness()
     const [a, b, ...rest] = week1()
-    await expect(
-      h.provider.putSchedule!(SEASON, WEEK, [a!, { ...b!, id: a!.id }, ...rest]),
-    ).rejects.toThrow(/already belongs to another game/)
+    const err = await h.provider.putSchedule!(SEASON, WEEK, [
+      a!,
+      { ...b!, id: a!.id },
+      ...rest,
+    ]).catch((e: unknown) => e)
+    expect((err as Error).message).toMatch(/already belongs to another game/)
+    // The schedule form shows errorMessage(err): the refusal, no provider wording.
+    expect(errorMessage(err)).toBe((err as Error).message)
+    expect(errorMessage(err)).not.toMatch(/provider unavailable/i)
+  })
+
+  it('shows a real provider outage as one, and a non-refusal error is not mistaken', () => {
+    expect(syncFailureText(new Error('offline'))).toMatch(/^Provider unavailable: offline/)
   })
 
   it('refuses a replace that leaves a pick with no game, and changes nothing', async () => {
@@ -153,7 +164,12 @@ describe('syncResults refuses to orphan a pick', () => {
       },
       espn,
     )
-    await expect(provider.syncResults!(SEASON, WEEK)).rejects.toThrow(/would point at nothing/)
+    const err = await provider.syncResults!(SEASON, WEEK).catch((e: unknown) => e)
+    expect((err as Error).message).toMatch(/would point at nothing/)
+    // The commissioner sees the refusal itself, not a provider outage.
+    expect(syncFailureText(err)).toBe((err as Error).message)
+    expect(syncFailureText(err)).toMatch(/^Not applied/)
+    expect(syncFailureText(err)).not.toMatch(/provider unavailable/i)
     expect(store.snapshot().games).toEqual(base().games)
     expect(everyPickHasItsGame(store.snapshot())).toBe(true)
   })
