@@ -79,6 +79,7 @@ const WORDS = [
   'nineteen', 'twenty',
 ] // prettier-ignore
 const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty']
+const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth']
 /** "nine" -> 9, "27" -> 27, "twenty-seven" -> 27; NaN when it is not a count. */
 const count = (raw: string): number => {
   const s = raw.toLowerCase()
@@ -116,6 +117,9 @@ const lastLifeStreak = (name: string) => {
   }
   return n
 }
+const survivors = () => [...after.values()].filter((l) => l > 0).length
+const totalLives = () => [...after.values()].reduce((a, b) => a + b, 0)
+const startingLives = 3
 const graves = () => [...after.values()].filter((l) => l === 0).length
 /** A team's record, only once every game it was scheduled through the week has its final. */
 const wholeRecord = (teamId: string) => {
@@ -164,9 +168,16 @@ interface Figure {
   text: string
   /** The number as written, [start, end) in the paragraph; altering it must make the check fail. */
   span?: [number, number]
+  /** For a figure that is a word, not a number: what to put there to make it wrong. */
+  alt?: string
   problem?: string
 }
 
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+] // prettier-ignore
 const NUM = '(\\d+|[a-z]+(?:-[a-z]+)?)'
 const MASK = '\u0000'
 
@@ -222,7 +233,7 @@ export function checkParagraph(paragraph: string): Figure[] {
     ),
   ])
 
-  // Lock time: "Thursday, December 17, at 7:10 PM" for the week the note named last, else the next week.
+  // Lock time: "<weekday>, <month> 17, at 7:10 PM" for the week the note named last, else the next week.
   take(/\b([A-Z][a-z]+day), ([A-Z][a-z]+) (\d{1,2}), at (\d{1,2}:\d{2} [AP]M)/, (m) => {
     const named = weekRefs.filter((r) => r.at < m.index).at(-1)?.n ?? THROUGH + 1
     const lock = lockOf(named)
@@ -232,13 +243,22 @@ export function checkParagraph(paragraph: string): Figure[] {
       expectEq('lock day', m, 3, m[3]!, m[3], lock.day, `${subject} (day of month)`),
       expectEq('lock time', m, 4, m[4]!, m[4], lock.time, `${subject} (time)`),
       {
-        kind: 'lock weekday and month',
-        text: `${m[1]}, ${m[2]}`,
-        ...(m[1] === lock.weekday && m[2] === lock.month
+        kind: 'lock weekday',
+        text: m[1]!,
+        span: at(m, 1),
+        alt: WEEKDAYS[(WEEKDAYS.indexOf(m[1]!) + 1) % 7]!,
+        ...(m[1] === lock.weekday
           ? {}
-          : {
-              problem: `${subject}: the note says ${m[1]}, ${m[2]}, the data gives ${lock.weekday}, ${lock.month}`,
-            }),
+          : { problem: `${subject}: the note says ${m[1]}, the data gives ${lock.weekday}` }),
+      },
+      {
+        kind: 'lock month',
+        text: m[2]!,
+        span: at(m, 2),
+        alt: MONTHS[(MONTHS.indexOf(m[2]!) + 1) % 12]!,
+        ...(m[2] === lock.month
+          ? {}
+          : { problem: `${subject}: the note says ${m[2]}, the data gives ${lock.month}` }),
       },
     ]
   })
@@ -254,21 +274,29 @@ export function checkParagraph(paragraph: string): Figure[] {
     ),
   ])
 
-  // Margin: "Cindy is plus 164", "Dominic plus 145".
+  // Margin: "<name> is plus 100", "<name> minus 20". Sign and size are held to the data separately.
   take(/\b([A-Z][a-z]+)(?: is)? (plus|minus) (\d+)\b/, (m) => {
     const name = playerByFirstName(m[1]!)
     if (!name) return [{ kind: 'margin', text: m[0], problem: `no single player is named ${m[1]}` }]
-    const want = (m[2] === 'minus' ? -1 : 1) * margin(name)
-    const said = (m[2] === 'minus' ? -1 : 1) * Number(m[3])
-    return [expectEq('margin', m, 3, m[3]!, said, want, `${m[1]}'s point margin`)].map((f) => ({
-      ...f,
-      ...(want < 0 !== (m[2] === 'minus') && want !== 0
-        ? { problem: `${m[1]}'s margin is ${want < 0 ? 'minus' : 'plus'}, the note says ${m[2]}` }
-        : {}),
-    }))
+    const want = margin(name)
+    const signWant = want < 0 ? 'minus' : 'plus'
+    return [
+      {
+        kind: 'margin sign',
+        text: `${m[1]}'s margin: ${m[2]}`,
+        span: at(m, 2),
+        alt: m[2] === 'plus' ? 'minus' : 'plus',
+        ...(want === 0 || m[2] === signWant
+          ? {}
+          : {
+              problem: `${m[1]}'s point margin: the note says ${m[2]}, the data gives ${signWant}`,
+            }),
+      },
+      expectEq('margin', m, 3, m[3]!, Number(m[3]), Math.abs(want), `${m[1]}'s point margin`),
+    ]
   })
 
-  // Streak: "Dominic has now won nine straight on his last life".
+  // Streak: "<name> has now won nine straight on his last life".
   take(
     new RegExp(`\\b([A-Z][a-z]+) has (?:now )?won ${NUM} straight on (?:his|her|their) last life`),
     (m) => {
@@ -288,6 +316,151 @@ export function checkParagraph(paragraph: string): Figure[] {
       ]
     },
   )
+
+  // Survivors: "three of you". Only a count word or number is claimed; "none of you" is not a figure.
+  take(new RegExp(`\\b${NUM} of you\\b`), (m) =>
+    Number.isNaN(count(m[1]!))
+      ? []
+      : [expectEq('survivors', m, 1, m[1]!, count(m[1]!), survivors(), 'players still alive')],
+  )
+
+  // Lives left in the league: "four lives", "only four left"; or, with a starting word, the default three.
+  take(new RegExp(`\\b${NUM} lives\\b`), (m) => {
+    const n = count(m[1]!)
+    if (Number.isNaN(n)) return []
+    const before = paragraph.slice(0, m.index)
+    const sentence = before.slice(([...before.matchAll(/[.!?]\s/g)].at(-1)?.index ?? -1) + 1)
+    const starting = /\b(start|started|began|every|each|everyone|originally)\b/i.test(sentence)
+    const want = starting ? startingLives : totalLives()
+    return [expectEq('lives', m, 1, m[1]!, n, want, 'lives (left, or at the start)')]
+  })
+  take(new RegExp(`\\bonly ${NUM} left\\b`), (m) =>
+    Number.isNaN(count(m[1]!))
+      ? []
+      : [
+          expectEq(
+            'lives left',
+            m,
+            1,
+            m[1]!,
+            count(m[1]!),
+            totalLives(),
+            'lives left in the league',
+          ),
+        ],
+  )
+  // "<name> has two;" and "<name> and <name> one each": one player's lives.
+  take(new RegExp(`\\b([A-Z][a-z]+) and ([A-Z][a-z]+) ${NUM} each\\b`), (m) => {
+    const n = count(m[3]!)
+    if (Number.isNaN(n)) return []
+    return [m[1]!, m[2]!].map((first) => {
+      const name = playerByFirstName(first)
+      return name
+        ? expectEq('lives each', m, 3, m[3]!, n, after.get(name), `${first}'s lives`)
+        : { kind: 'lives each', text: first, problem: `no single player is named ${first}` }
+    })
+  })
+  take(new RegExp(`\\b([A-Z][a-z]+) has ${NUM}(?=[;,.]|$)`), (m) => {
+    const n = count(m[2]!)
+    const name = playerByFirstName(m[1]!)
+    if (Number.isNaN(n) || !name) return []
+    return [expectEq('lives', m, 2, m[2]!, n, after.get(name), `${m[1]}'s lives`)]
+  })
+
+  // Against one team: "<name> has picked against <Team> in eight of their thirteen games and won all eight".
+  take(
+    new RegExp(
+      `\\b([A-Z][a-z]+) has picked against ([A-Z][a-z]+(?: [A-Z][a-z]+)?) in ${NUM} of (?:their|its) ${NUM} games(?: and won all ${NUM})?`,
+    ),
+    (m) => {
+      const name = playerByFirstName(m[1]!)
+      const teams = teamsMentioned(m[2]!)
+      if (!name || teams.length !== 1)
+        return [
+          {
+            kind: 'against',
+            text: m[0],
+            problem: `cannot tell who or which team: ${m[1]}, ${m[2]}`,
+          },
+        ]
+      const team = teams[0]!
+      const games = season.games.filter(
+        (g) => g.week <= THROUGH && (g.homeTeamId === team || g.awayTeamId === team),
+      )
+      const against = season.picks.filter(
+        (p) =>
+          nameOf(p.playerId) === name &&
+          p.week <= THROUGH &&
+          games.some((g) => g.id === p.gameId) &&
+          p.teamId !== team,
+      )
+      const won = against.filter((p) => !lost(p)).length
+      const out: Figure[] = [
+        expectEq(
+          'against',
+          m,
+          3,
+          m[3]!,
+          count(m[3]!),
+          against.length,
+          `games ${m[1]} picked against ${team}`,
+        ),
+        expectEq(
+          'games',
+          m,
+          4,
+          m[4]!,
+          count(m[4]!),
+          games.length,
+          `${team}'s games through week ${THROUGH}`,
+        ),
+      ]
+      if (m[5] !== undefined)
+        out.push(
+          expectEq(
+            'won all',
+            m,
+            5,
+            m[5],
+            count(m[5]),
+            won === against.length ? won : 'not all',
+            `of those, ${m[1]} won`,
+          ),
+        )
+      return out
+    },
+  )
+
+  // Rank: "<name> ... is still third": most lives, then biggest margin.
+  take(new RegExp(`\\bis (?:still |now |currently )?(${ORDINALS.join('|')})\\b`), (m) => {
+    const before = paragraph.slice(0, m.index)
+    const sentence = before.slice(([...before.matchAll(/[.!?]\s/g)].at(-1)?.index ?? -1) + 1)
+    const who = new Set(
+      [...sentence.matchAll(/\b[A-Z][a-z]+\b/g)]
+        .map((n) => playerByFirstName(n[0]))
+        .filter((n): n is string => n !== undefined),
+    )
+    if (who.size !== 1)
+      return [{ kind: 'rank', text: m[0], problem: `cannot tell whose rank "${m[0]}" is` }]
+    const name = [...who][0]!
+    const order = [...after.keys()].sort(
+      (a, b) => after.get(b)! - after.get(a)! || margin(b) - margin(a),
+    )
+    return [
+      {
+        ...expectEq(
+          'rank',
+          m,
+          1,
+          m[1]!,
+          ORDINALS.indexOf(m[1]!) + 1,
+          order.indexOf(name) + 1,
+          `${name.split(' ')[0]}'s place`,
+        ),
+        alt: ORDINALS[(ORDINALS.indexOf(m[1]!) + 1) % ORDINALS.length]!,
+      },
+    ]
+  })
 
   // Grave count: "27 graves".
   take(new RegExp(`\\b${NUM} graves?\\b`), (m) => [
@@ -360,11 +533,16 @@ export function checkParagraph(paragraph: string): Figure[] {
 }
 
 /** The same paragraph with one figure altered, so it no longer matches the data. */
-const alter = (paragraph: string, [start, end]: [number, number], by: number) => {
+const alter = (paragraph: string, figure: Figure, by: number) => {
+  const [start, end] = figure.span!
   const token = paragraph.slice(start, end)
-  const w = WORDS.indexOf(token.toLowerCase())
-  const next = w >= 0 ? (WORDS[w + by] ?? WORDS[Math.max(0, w - by)]!) : null
-  const altered = next ?? token.replace(/\d+/, (n) => String(Number(n) + by))
+  const seq = [WORDS, ORDINALS].find((list) => list.includes(token.toLowerCase()))
+  const w = seq ? seq.indexOf(token.toLowerCase()) : -1
+  const altered =
+    figure.alt ??
+    (seq
+      ? (seq[w + by] ?? seq[Math.max(0, w - by)]!)
+      : token.replace(/\d+/, (n) => String(Number(n) + by)))
   return paragraph.slice(0, start) + altered + paragraph.slice(end)
 }
 const problems = (paragraph: string) =>
@@ -392,8 +570,41 @@ describe('the commissioner’s note: its figures match the results data', () => 
     expect(spans.length).toBeGreaterThan(0)
     for (const { p, f } of spans) {
       // +1 is the usual slip; +2 only if +1 happens to land on another true value.
-      const caught = [1, 2].some((by) => problems(alter(p, f.span!, by)).length > 0)
+      const caught = [1, 2].some((by) => problems(alter(p, f, by)).length > 0)
       expect(caught, `${f.kind} "${f.text}" altered and still passing`).toBe(true)
     }
+  })
+
+  it('catches a margin whose sign is flipped, with its size right', () => {
+    const para = paragraphs.find((p) => /\b(plus|minus) \d+/.test(p))
+    expect(para, 'the note states no margin').toBeDefined()
+    const flipped = para!.replace(/\b(plus|minus) (\d+)/, (_, sign: string, n: string) =>
+      sign === 'plus' ? `minus ${n}` : `plus ${n}`,
+    )
+    expect(flipped).not.toBe(para)
+    expect(problems(flipped).join('\n')).toMatch(
+      /point margin: the note says (plus|minus), the data gives/,
+    )
+  })
+
+  it('reports a figure no rule covers instead of letting it through', () => {
+    expect(problems('The week ended 9999 to nothing.').join('\n')).toMatch(/9999.*no check covers/)
+  })
+
+  it('holds the lock rule to the weekday and the month, not only the time', () => {
+    const next = THROUGH + 1
+    const lock = lockOf(next)
+    expect(lock, `week ${next} has no schedule`).not.toBeNull()
+    const say = (weekday: string, month: string) =>
+      `Week ${next} picks lock ${weekday}, ${month} ${lock!.day}, at ${lock!.time}.`
+    const otherDay = WEEKDAYS[(WEEKDAYS.indexOf(lock!.weekday) + 1) % 7]!
+    const otherMonth = MONTHS[(MONTHS.indexOf(lock!.month) + 1) % 12]!
+    expect(problems(say(lock!.weekday, lock!.month))).toEqual([])
+    expect(problems(say(otherDay, lock!.month)).join('\n')).toMatch(
+      /the note says .*, the data gives/,
+    )
+    expect(problems(say(lock!.weekday, otherMonth)).join('\n')).toMatch(
+      /the note says .*, the data gives/,
+    )
   })
 })
