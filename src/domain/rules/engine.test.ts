@@ -894,6 +894,23 @@ describe('the tiebreaker names the step that settled it', () => {
     )
     expect(r).toEqual({ winners: ['b'], step: 'final-week-margin', contenders: ['a', 'b'] })
   })
+  it('contenders stay the players level on lives when the final week decides it', () => {
+    // a and b tie on lives and on season margin; c is level on lives but behind on
+    // season margin; d has fewer lives. The contenders are those level on lives
+    // (a, b, c), not narrowed to the season-margin tie.
+    const r = breakTieWithStep(
+      [
+        entry('a', 2, [17, 5], [18, 1]),
+        entry('b', 2, [17, 1], [18, 5]),
+        entry('c', 2, [17, 1], [18, 1]),
+        entry('d', 1, [17, 40]),
+      ],
+      18,
+    )
+    expect(r.step).toBe('final-week-margin')
+    expect(r.winners).toEqual(['b'])
+    expect(r.contenders).toEqual(['a', 'b', 'c'])
+  })
   it('a dead heat on all three is left to the commissioner', () => {
     const r = breakTieWithStep([entry('a', 2, [18, 4]), entry('b', 2, [18, 4])], 18)
     expect(r.step).toBe('dead-heat')
@@ -928,6 +945,34 @@ describe('the tiebreaker names the step that settled it', () => {
     const ev = evaluateSeason(snap, { now: kickoffFor(18, 48) })
     expect(ev.tiebreak?.step).toBe('commissioner-decision')
     expect(ev.championIds).toEqual(['bob'])
+  })
+  it('a recorded decision keeps the contenders the tiebreak found', () => {
+    const snap = scenario()
+      .weeks(18, 18)
+      .withSettings({ simultaneousEliminationPolicy: 'play-it-out' })
+      .players('ann', 'bob')
+      .game(18, 'GB', 'CHI', { final: 'GB', score: [10, 3] })
+      .game(18, 'DEN', 'KC', { final: 'DEN', score: [17, 10] })
+      .pick('ann', 18, 'GB')
+      .pick('bob', 18, 'DEN')
+      .decide(['bob'])
+      .build()
+    const ev = evaluateSeason(snap, { now: kickoffFor(18, 48) })
+    expect([...ev.tiebreak!.contenders].sort()).toEqual(['ann', 'bob'])
+  })
+  it('a recorded decision with no tiebreak names its champions as the contenders', () => {
+    const snap = scenario()
+      .players('ann', 'bob')
+      .game(1, 'GB', 'CHI', { final: 'GB' })
+      .pick('ann', 1, 'GB')
+      .decide(['ann'])
+      .build()
+    const ev = evaluateSeason(snap, { now: AFTER_WEEK_3 })
+    expect(ev.tiebreak).toEqual({
+      candidates: ['ann'],
+      contenders: ['ann'],
+      step: 'commissioner-decision',
+    })
   })
   it('no tiebreak when the season is not decided by one', () => {
     const snap = scenario()
