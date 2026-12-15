@@ -327,18 +327,32 @@ export type AuditEvent = z.infer<typeof AuditEventSchema>
 // ---------------------------------------------------------------------------
 
 /** Everything the rules engine needs to evaluate one season, fully loaded. */
-export const SeasonSnapshotSchema = z.object({
-  league: LeagueSchema,
-  season: SeasonSchema,
-  memberships: z.array(LeagueMembershipSchema),
-  profiles: z.array(PlayerProfileSchema),
-  images: z.array(PlayerImageSchema).default([]),
-  picks: z.array(PickSchema),
-  games: z.array(NFLGameSchema),
-  weeks: z.array(NFLWeekSchema),
-  gameOverrides: z.array(LeagueGameOverrideSchema).default([]),
-  decision: SeasonDecisionSchema.nullable().default(null),
-  /** Picks that exist but are redacted for this viewer (other players, not yet kicked off). */
-  hiddenPicks: z.array(z.object({ playerId: IdSchema, week: WeekNumberSchema })).default([]),
-})
+export const SeasonSnapshotSchema = z
+  .object({
+    league: LeagueSchema,
+    season: SeasonSchema,
+    memberships: z.array(LeagueMembershipSchema),
+    profiles: z.array(PlayerProfileSchema),
+    images: z.array(PlayerImageSchema).default([]),
+    picks: z.array(PickSchema),
+    games: z.array(NFLGameSchema),
+    weeks: z.array(NFLWeekSchema),
+    gameOverrides: z.array(LeagueGameOverrideSchema).default([]),
+    decision: SeasonDecisionSchema.nullable().default(null),
+    /** Picks that exist but are redacted for this viewer (other players, not yet kicked off). */
+    hiddenPicks: z.array(z.object({ playerId: IdSchema, week: WeekNumberSchema })).default([]),
+  })
+  .superRefine((snap, ctx) => {
+    // A pick must point at a game that is in this snapshot, so a schedule
+    // change can never leave one aimed at a game that is gone.
+    const gameIds = new Set(snap.games.map((g) => g.id))
+    snap.picks.forEach((pick, i) => {
+      if (!gameIds.has(pick.gameId))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['picks', i, 'gameId'],
+          message: `Pick ${pick.id} points at game ${pick.gameId}, which is not in the snapshot.`,
+        })
+    })
+  })
 export type SeasonSnapshot = z.infer<typeof SeasonSnapshotSchema>

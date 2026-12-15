@@ -40,3 +40,5 @@ BLOCKED: none
 TESTS  : see PR.
 NEXT   : when a new kind of figure enters a note, extend checkParagraph (the unchecked-figure failure says so).
 BLOCKED: none
+
+2026-12-15 | Claude Sonnet 5.5 | ZT-12: SeasonSnapshotSchema rejects a pick whose gameId is not in games; putSchedule refuses a game id owned by another game and a replace that would orphan a pick; syncResults refuses to orphan a pick (409, names them). Tests: src/data/demo/snapshotPicks.test.ts. NEXT: none.
