@@ -31,8 +31,8 @@ function memoryStorage(): Storage {
   }
 }
 
-function harness(storage: Storage | null = null) {
-  const store = new DemoStore(base(), storage)
+function harness(storage: Storage | null = null, snapshot = base()) {
+  const store = new DemoStore(snapshot, storage)
   const espn: EspnClient = {
     fetchWeek: async () => {
       throw new Error('not used')
@@ -119,6 +119,77 @@ describe('putSchedule keeps every pick pointing at a game', () => {
     expect(everyPickHasItsGame(after)).toBe(true)
   })
 
+  /** Week 1 re-entered with a new id for every game. */
+  const renamed = () => week1().map((g) => ({ ...g, id: `new-${g.id}` }))
+  /** A pick in another week, aimed at any real game, on the given team. */
+  const otherWeekPick = (s: ReturnType<typeof base>, teamId: string) => ({
+    ...s.picks.find((p) => p.week === WEEK)!,
+    id: 'other-week-pick',
+    week: WEEK + 1,
+    teamId,
+    gameId: s.games.find((g) => g.week === WEEK + 1)!.id,
+  })
+
+  it('moves a pick onto its team game when the new schedule gives that game a new id', async () => {
+    const h = harness()
+    const incoming = renamed()
+    await h.provider.putSchedule!(SEASON, WEEK, incoming)
+    const snap = h.store.snapshot()
+    for (const p of snap.picks.filter((x) => x.week === WEEK)) {
+      const game = incoming.find((g) => g.homeTeamId === p.teamId || g.awayTeamId === p.teamId)!
+      expect(p.gameId).toBe(game.id)
+    }
+    expect(everyPickHasItsGame(snap)).toBe(true)
+  })
+
+  it('leaves a pick in another week on its own game', async () => {
+    const start = base()
+    const teamInWeek1 = start.picks.find((p) => p.week === WEEK)!.teamId
+    const other = otherWeekPick(start, teamInWeek1)
+    start.picks.push(other)
+    const h = harness(null, start)
+    await h.provider.putSchedule!(SEASON, WEEK, renamed())
+    expect(h.store.snapshot().picks.find((p) => p.id === other.id)?.gameId).toBe(other.gameId)
+  })
+
+  it('does not refuse for a pick in another week whose team is not in the new slate', async () => {
+    const start = base()
+    const pickedTeams = new Set(start.picks.filter((p) => p.week === WEEK).map((p) => p.teamId))
+    const free = week1().find(
+      (g) => !pickedTeams.has(g.homeTeamId) && !pickedTeams.has(g.awayTeamId),
+    )!
+    expect(free).toBeDefined()
+    start.picks.push(otherWeekPick(start, free.homeTeamId))
+    const h = harness(null, start)
+    const incoming = week1().filter((g) => g.id !== free.id)
+    await expect(h.provider.putSchedule!(SEASON, WEEK, incoming)).resolves.toEqual({
+      saved: incoming.length,
+    })
+  })
+
+  it('refuses to move a pick off a game that is final, and changes nothing', async () => {
+    const start = base()
+    const picked = start.picks.find((p) => p.week === WEEK)!
+    start.games = start.games.map((g) => (g.id === picked.gameId ? { ...g, status: 'final' } : g))
+    const h = harness(null, start)
+    const err = await h.provider.putSchedule!(SEASON, WEEK, renamed()).catch((e: unknown) => e)
+    expect((err as Error).message).toMatch(/started or finished/)
+    expect(h.store.snapshot().games).toEqual(start.games)
+    expect(h.store.snapshot().picks.find((p) => p.id === picked.id)?.gameId).toBe(picked.gameId)
+  })
+
+  it('refuses to move a pick off a game whose kickoff has passed', async () => {
+    const start = base()
+    const picked = start.picks.find((p) => p.week === WEEK)!
+    start.games = start.games.map((g) =>
+      g.id === picked.gameId ? { ...g, kickoffAt: '2026-09-01T00:00:00.000Z' } : g,
+    )
+    const h = harness(null, start)
+    await expect(h.provider.putSchedule!(SEASON, WEEK, renamed())).rejects.toThrow(
+      /started or finished/,
+    )
+  })
+
   it('accepts a replace that keeps every pick covered', async () => {
     const h = harness()
     const incoming = week1().map((g) => ({ ...g, kickoffAt: '2026-09-13T18:30:00.000Z' }))
@@ -192,6 +263,25 @@ describe('a saved demo state after a schedule replace', () => {
       true,
     )
     expect(everyPickHasItsGame(reloaded)).toBe(true)
+  })
+
+  it('loads as the fresh seed when the stored state holds a pick with no game', () => {
+    const storage = memoryStorage()
+    const raw = structuredClone(fixture) as typeof fixture
+    raw.picks[0]!.gameId = 'gone'
+    storage.setItem(
+      DEMO_STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        snapshot: raw,
+        audit: [],
+        overrides: [],
+        sessionPlayerId: null,
+      }),
+    )
+    const loaded = new DemoStore(base(), storage).snapshot()
+    expect(loaded.picks.some((p) => p.gameId === 'gone')).toBe(false)
+    expect(loaded.picks).toEqual(base().picks)
   })
 
   it('still reloads as saved after a refused replace', async () => {

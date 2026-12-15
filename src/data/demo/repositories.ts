@@ -762,6 +762,32 @@ export function createDemoNFLProvider(
           `Not saved: week ${week}'s new schedule has no game for these picks, so they would point at nothing: ${orphans.join(', ')}.`,
           { status: 409 },
         )
+      // A pick whose game has already been played or started is not moved to a
+      // game that has not: refuse and name them. The commissioner can correct
+      // such a pick explicitly instead.
+      const nowIso = ctx.clock.now().toISOString()
+      const started = snap.picks
+        .filter((p) => {
+          if (p.week !== week) return false
+          const next = incoming.find((g) => g.homeTeamId === p.teamId || g.awayTeamId === p.teamId)
+          const old = snap.games.find((g) => g.id === p.gameId)
+          return (
+            next &&
+            next.id !== p.gameId &&
+            old &&
+            (old.status !== 'scheduled' || old.kickoffAt <= nowIso)
+          )
+        })
+        .map(
+          (p) =>
+            `${snap.profiles.find((pr) => pr.playerId === p.playerId)?.displayName ?? p.playerId} (${p.teamId})`,
+        )
+      if (started.length > 0)
+        throw new DataError(
+          'PICK_GAME_STARTED',
+          `Not saved: these picks are for a game that has started or finished, and the new schedule would move them to another game: ${started.join(', ')}.`,
+          { status: 409 },
+        )
       store.update((d) => {
         for (const pick of d.snapshot.picks) {
           if (pick.week !== week) continue
