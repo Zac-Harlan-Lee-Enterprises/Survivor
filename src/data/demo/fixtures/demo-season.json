@@ -1586,6 +1586,19 @@
       "source": "commissioner"
     },
     {
+      "id": "pick-dominic-green-15",
+      "leagueId": "demo-league",
+      "seasonId": "demo-2026",
+      "playerId": "dominic-green",
+      "week": 15,
+      "teamId": "GB",
+      "gameId": "2026-w15-MIA-at-GB",
+      "submittedAt": "2026-12-17T14:19:38.000Z",
+      "updatedAt": "2026-12-17T14:19:38.000Z",
+      "version": 1,
+      "source": "commissioner"
+    },
+    {
       "id": "pick-tracy-nelson-1",
       "leagueId": "demo-league",
       "seasonId": "demo-2026",

@@ -50,3 +50,6 @@ BLOCKED: none
 
 2026-12-17 — Claude Sonnet 5.5 — Week 15 pick from Teams: Cindy GB (a Teams message, "This week, I choose the Green Bay Packers", 10:50 AM CT Tue Dec 15, i.e. 16:50:29Z; the message time is used as submittedAt). On time, before the Thu Dec 17 7:10 PM CT lock.
 NEXT: commissioner previews and merges; Dominic's week 15 pick on the commissioner's word.
+
+2026-12-17 — Claude Sonnet 5.5 — Week 15 pick from Teams: Dominic GB (a Teams message, "I'm going with Greenbay Packers this week.", 8:19 AM CT Thu Dec 17, i.e. 14:19:38Z; the message time is used as submittedAt). On time, before the Thu Dec 17 7:10 PM CT lock.
+NEXT: commissioner previews and merges; week 15 results as games finish.
