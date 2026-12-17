@@ -187,6 +187,17 @@ describe('demo fixture', () => {
     expect(week14?.consumedLife).toBe(false)
   })
 
+  it('records cindy-mendoza’s week 15 pick from Teams (GB), sent on time', () => {
+    // Teams message "This week, I choose the Green Bay Packers", 10:50 AM CT Tue Dec 15; time is the message's created time.
+    const picks = snapshot.picks.filter((pick) => pick.playerId === 'cindy-mendoza' && pick.week === 15)
+    expect(picks).toHaveLength(1)
+    expect(picks[0]).toMatchObject({
+      teamId: 'GB',
+      submittedAt: '2026-12-15T16:50:29.000Z',
+      gameId: '2026-w15-MIA-at-GB',
+    })
+  })
+
   it('points every pick at a game that week in which the team actually plays', () => {
     for (const pick of snapshot.picks) {
       const game = gamesById.get(pick.gameId)
