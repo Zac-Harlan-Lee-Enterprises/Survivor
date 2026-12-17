@@ -187,6 +187,39 @@ describe('demo fixture', () => {
     expect(week14?.consumedLife).toBe(false)
   })
 
+  it('records cindy-mendoza’s week 15 pick from Teams (GB), sent on time', () => {
+    // Teams message "This week, I choose the Green Bay Packers", 10:50 AM CT Tue Dec 15; time is the message's created time.
+    const picks = snapshot.picks.filter((pick) => pick.playerId === 'cindy-mendoza' && pick.week === 15)
+    expect(picks).toHaveLength(1)
+    expect(picks[0]).toMatchObject({
+      teamId: 'GB',
+      submittedAt: '2026-12-15T16:50:29.000Z',
+      gameId: '2026-w15-MIA-at-GB',
+    })
+  })
+
+  it('records dominic-green’s week 15 pick from Teams (GB)', () => {
+    // Sent as a Teams message ("I'm going with Greenbay Packers this week."); time is the message's created time.
+    const picks = snapshot.picks.filter((pick) => pick.playerId === 'dominic-green' && pick.week === 15)
+    expect(picks).toHaveLength(1)
+    expect(picks[0]).toMatchObject({
+      teamId: 'GB',
+      submittedAt: '2026-12-17T14:19:38.000Z',
+      gameId: '2026-w15-MIA-at-GB',
+    })
+  })
+
+  it('records tracy-nelson’s week 15 pick (GB), given by the commissioner', () => {
+    // The commissioner said "tracy picks the packers"; time is when he said it, before the Thu Dec 17 lock.
+    const picks = snapshot.picks.filter((pick) => pick.playerId === 'tracy-nelson' && pick.week === 15)
+    expect(picks).toHaveLength(1)
+    expect(picks[0]).toMatchObject({
+      teamId: 'GB',
+      submittedAt: '2026-12-17T23:33:04.000Z',
+      gameId: '2026-w15-MIA-at-GB',
+    })
+  })
+
   it('points every pick at a game that week in which the team actually plays', () => {
     for (const pick of snapshot.picks) {
       const game = gamesById.get(pick.gameId)
