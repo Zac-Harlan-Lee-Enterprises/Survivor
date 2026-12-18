@@ -1105,6 +1105,27 @@ export const livesAfter = (through: number) => {
   return byPlayer
 }
 
+/** Season point margin through a week: what each picked team won by, minus what it lost by. */
+export const margin = (displayName: string, through: number) =>
+  season.picks
+    .filter((p) => nameOf(p.playerId) === displayName && p.week <= through)
+    .reduce((sum, p) => {
+      const game = gamesById.get(p.gameId)!
+      const [away, home] = FINALS[p.gameId]!
+      return sum + (game.homeTeamId === p.teamId ? home - away : away - home)
+    }, 0)
+
+/** Wins in a row ending at `through`, every one of them picked on the player's last life. */
+export const lastLifeStreak = (displayName: string, through: number) => {
+  let n = 0
+  for (let w = through; w >= 1; w--) {
+    const pick = pickOf(displayName, w)
+    if (!pick || lost(pick) || livesAfter(w - 1).get(displayName) !== 1) break
+    n += 1
+  }
+  return n
+}
+
 /** The week the pinned finals put a player out, or null while they live. */
 export const eliminatedWeekOf = (playerId: string, through: number): number | null => {
   let lives = 3

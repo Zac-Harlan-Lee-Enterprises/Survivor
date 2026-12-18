@@ -5,8 +5,10 @@ import {
   FINALS,
   SCORING,
   gamesById,
+  lastLifeStreak as lastLifeStreakThrough,
   livesAfter,
   lost,
+  margin as marginThrough,
   nameOf,
   pickOf,
   picksIn,
@@ -100,25 +102,10 @@ const playerByFirstName = (first: string) => {
   const found = season.profiles.filter((p) => p.displayName.split(' ')[0] === first)
   return found.length === 1 ? found[0]!.displayName : undefined
 }
-/** Season point margin through the reviewed week: what each pick's team won by, minus lost by. */
-const margin = (name: string) =>
-  season.picks
-    .filter((p) => nameOf(p.playerId) === name && p.week <= THROUGH)
-    .reduce((sum, p) => {
-      const game = gamesById.get(p.gameId)!
-      const [away, home] = FINALS[p.gameId]!
-      return sum + (game.homeTeamId === p.teamId ? home - away : away - home)
-    }, 0)
-/** Wins in a row ending at the reviewed week, each picked on the player's last life. */
-const lastLifeStreak = (name: string) => {
-  let n = 0
-  for (let w = THROUGH; w >= 1; w--) {
-    const pick = pickOf(name, w)
-    if (!pick || lost(pick) || livesAfter(w - 1).get(name) !== 1) break
-    n += 1
-  }
-  return n
-}
+/** Season point margin through the reviewed week (seasonFacts). */
+const margin = (name: string) => marginThrough(name, THROUGH)
+/** Wins in a row ending at the reviewed week, each picked on the player's last life (seasonFacts). */
+const lastLifeStreak = (name: string) => lastLifeStreakThrough(name, THROUGH)
 /** A count word or number as a number: "twice" is 2, "once" 1; NaN for anything else. */
 const countWord = (raw: string): number => {
   const w = raw.toLowerCase()
@@ -144,6 +131,9 @@ const survivors = () => [...after.values()].filter((l) => l > 0).length
 const totalLives = () => [...after.values()].reduce((a, b) => a + b, 0)
 const startingLives = 3
 const graves = () => [...after.values()].filter((l) => l === 0).length
+/** Standing after the reviewed week: most lives, then the biggest season point margin. */
+export const standing = (names: string[] = [...after.keys()]) =>
+  [...names].sort((a, b) => after.get(b)! - after.get(a)! || margin(b) - margin(a))
 /** A team's record, only once every game it was scheduled through the week has its final. */
 const wholeRecord = (teamId: string) => {
   const games = season.games.filter(
@@ -257,34 +247,72 @@ export function checkParagraph(paragraph: string): Figure[] {
   ])
 
   // Lock time: "<weekday>, <month> 17, at 7:10 PM" for the week the note named last, else the next week.
-  take(/\b([A-Z][a-z]+day), ([A-Z][a-z]+) (\d{1,2}), at (\d{1,2}:\d{2} [AP]M)/, (m) => {
-    const named = weekRefs.filter((r) => r.at < m.index).at(-1)?.n ?? THROUGH + 1
-    const lock = lockOf(named)
-    const subject = `week ${named} picks lock`
-    if (!lock) return [{ kind: 'lock', text: subject, problem: `${subject}: no such week` }]
-    return [
-      expectEq('lock day', m, 3, m[3]!, m[3], lock.day, `${subject} (day of month)`),
-      expectEq('lock time', m, 4, m[4]!, m[4], lock.time, `${subject} (time)`),
-      {
-        kind: 'lock weekday',
-        text: m[1]!,
-        span: at(m, 1),
-        alt: WEEKDAYS[(WEEKDAYS.indexOf(m[1]!) + 1) % 7]!,
-        ...(m[1] === lock.weekday
+  take(
+    /\b([A-Z][a-z]+day), ([A-Z][a-z]+) (\d{1,2}), at (\d{1,2}:\d{2} [AP]M)(?: (Central|Eastern|Mountain|Pacific)\b)?/,
+    (m) => {
+      const named = weekRefs.filter((r) => r.at < m.index).at(-1)?.n ?? THROUGH + 1
+      const lock = lockOf(named)
+      const subject = `week ${named} picks lock`
+      if (!lock) return [{ kind: 'lock', text: subject, problem: `${subject}: no such week` }]
+      return [
+        expectEq('lock day', m, 3, m[3]!, m[3], lock.day, `${subject} (day of month)`),
+        expectEq('lock time', m, 4, m[4]!, m[4], lock.time, `${subject} (time)`),
+        {
+          kind: 'lock weekday',
+          text: m[1]!,
+          span: at(m, 1),
+          alt: WEEKDAYS[(WEEKDAYS.indexOf(m[1]!) + 1) % 7]!,
+          ...(m[1] === lock.weekday
+            ? {}
+            : { problem: `${subject}: the note says ${m[1]}, the data gives ${lock.weekday}` }),
+        },
+        ...(m[5] === undefined
+          ? []
+          : [
+              {
+                // Every lock time is computed in America/Chicago; a zone named beside it must be that one.
+                kind: 'lock zone',
+                text: m[5],
+                span: at(m, 5),
+                alt: m[5] === 'Central' ? 'Eastern' : 'Central',
+                ...(m[5] === 'Central'
+                  ? {}
+                  : { problem: `${subject}: the note says ${m[5]} time, the data gives Central` }),
+              },
+            ]),
+        {
+          kind: 'lock month',
+          text: m[2]!,
+          span: at(m, 2),
+          alt: MONTHS[(MONTHS.indexOf(m[2]!) + 1) % 12]!,
+          ...(m[2] === lock.month
+            ? {}
+            : { problem: `${subject}: the note says ${m[2]}, the data gives ${lock.month}` }),
+        },
+      ]
+    },
+  )
+  // The game picks lock before: "five minutes before San Francisco at the Chargers" is the named
+  // week's first kickoff, away team first.
+  take(
+    /(?<=minutes before )(?:the )?([A-Z][a-z]+(?: [A-Z][a-z]+)?) at (?:the )?([A-Z][a-z]+(?: [A-Z][a-z]+)?)/,
+    (m) => {
+      const named = weekRefs.filter((r) => r.at < m.index).at(-1)?.n ?? THROUGH + 1
+      const first = weekGames(named)[0]
+      const [away, home] = [teamsMentioned(m[1]!), teamsMentioned(m[2]!)]
+      const subject = `week ${named}'s first kickoff`
+      const side = (g: number, said: string[], want: string | undefined, other: string) => ({
+        kind: 'lock game',
+        text: m[g]!,
+        span: at(m, g),
+        alt: other,
+        ...(said.length === 1 && said[0] === want
           ? {}
-          : { problem: `${subject}: the note says ${m[1]}, the data gives ${lock.weekday}` }),
-      },
-      {
-        kind: 'lock month',
-        text: m[2]!,
-        span: at(m, 2),
-        alt: MONTHS[(MONTHS.indexOf(m[2]!) + 1) % 12]!,
-        ...(m[2] === lock.month
-          ? {}
-          : { problem: `${subject}: the note says ${m[2]}, the data gives ${lock.month}` }),
-      },
-    ]
-  })
+          : { problem: `${subject}: the note says ${m[g]}, the data gives ${want ?? 'no game'}` }),
+      })
+      return [side(1, away, first?.awayTeamId, m[2]!), side(2, home, first?.homeTeamId, m[1]!)]
+    },
+  )
   take(new RegExp(`\\b${NUM} minutes before\\b`), (m) => [
     expectEq(
       'lock lead',
@@ -466,9 +494,7 @@ export function checkParagraph(paragraph: string): Figure[] {
     if (who.size !== 1)
       return [{ kind: 'rank', text: m[0], problem: `cannot tell whose rank "${m[0]}" is` }]
     const name = [...who][0]!
-    const order = [...after.keys()].sort(
-      (a, b) => after.get(b)! - after.get(a)! || margin(b) - margin(a),
-    )
+    const order = standing()
     return [
       {
         ...expectEq(
@@ -639,6 +665,30 @@ export function checkParagraph(paragraph: string): Figure[] {
     ]
   })
 
+  // "Cindy and Tracy took Chicago", "Dominic took Detroit": each named player's pick of the reviewed week.
+  take(/\b([A-Z][a-z]+)(?: and ([A-Z][a-z]+))? took ([A-Z][a-z]+(?: [A-Z][a-z]+)?)\b/, (m) => {
+    const teams = teamsMentioned(m[3]!)
+    const players = [m[1]!, m[2]].filter((n): n is string => n !== undefined)
+    const names = players.map(playerByFirstName)
+    if (teams.length !== 1 || names.some((n) => n === undefined)) return []
+    const picked = names.map((n) => pickOf(n!, THROUGH)?.teamId)
+    // Altered to another team, the sentence must fail: the next team in the list stands in.
+    const other = NFL_TEAMS[(NFL_TEAMS.findIndex((t) => t.id === teams[0]) + 1) % NFL_TEAMS.length]!
+    return [
+      {
+        kind: 'took',
+        text: m[0],
+        span: at(m, 3),
+        alt: other.location,
+        ...(picked.every((t) => t === teams[0])
+          ? {}
+          : {
+              problem: `"${m[0]}": in week ${THROUGH} ${players.map((p, i) => `${p} took ${picked[i] ?? 'nothing'}`).join(', ')}`,
+            }),
+      },
+    ]
+  })
+
   // "<Team> and <Team> both won": each named team's game of the reviewed week.
   take(
     /\b([A-Z][a-z]+(?: [A-Z][a-z]+)?) and ([A-Z][a-z]+(?: [A-Z][a-z]+)?) both (won|lost)\b/,
@@ -796,6 +846,78 @@ describe('the commissioner’s note: its figures match the results data', () => 
     expect(flipped).not.toBe(para)
     expect(problems(flipped).join('\n')).toMatch(
       /point margin: the note says (plus|minus), the data gives/,
+    )
+  })
+
+  it('holds a rank to the margin tiebreak when two players are level on lives', () => {
+    // Two players level on lives with different margins: only the margin can order them.
+    const level = standing().filter((n) => after.get(n)! > 0)
+    const pair = level.flatMap((a, i) =>
+      level
+        .slice(i + 1)
+        .filter((b) => after.get(a) === after.get(b) && margin(a) !== margin(b))
+        .map((b) => [a, b] as const),
+    )[0]
+    expect(pair, 'no two survivors are level on lives with different margins').toBeDefined()
+    const [ahead, behind] = pair!
+    expect(margin(ahead)).toBeGreaterThan(margin(behind))
+    // The margin, not the order the profiles happen to be listed in, puts them so: listed the other way round, the
+    // standing is the same.
+    const reversed = standing([...after.keys()].reverse())
+    expect(reversed.indexOf(ahead)).toBeLessThan(reversed.indexOf(behind))
+    const place = (name: string) => ORDINALS[standing().indexOf(name)]!
+    const say = (name: string, ordinal: string) => `${name.split(' ')[0]} is still ${ordinal}.`
+    expect(problems(say(ahead, place(ahead)))).toEqual([])
+    expect(problems(say(behind, place(behind)))).toEqual([])
+    // Swapped, both are wrong: a standing that ignored the margin could pass one of them.
+    expect(problems(say(ahead, place(behind))).join('\n')).toMatch(/place: the note says/)
+    expect(problems(say(behind, place(ahead))).join('\n')).toMatch(/place: the note says/)
+  })
+
+  it('reaches clock times: a scoring play’s clock passes, the same clock moved fails', () => {
+    const game = season.games.find((g) => g.week === THROUGH && (SCORING[g.id] ?? []).length > 0)
+    expect(game, `no scoring plays pinned for week ${THROUGH}`).toBeDefined()
+    const [quarter, clock, team] = SCORING[game!.id]![0]!
+    const loc = (id: string) => NFL_TEAMS.find((t) => t.id === id)!.location
+    const other = team === game!.homeTeamId ? game!.awayTeamId : game!.homeTeamId
+    const say = (c: string) => `${loc(team)} scored against ${loc(other)} with ${c} left.`
+    expect(quarter).toBeGreaterThanOrEqual(1)
+    expect(problems(say(clock))).toEqual([])
+    const clocks = new Set((SCORING[game!.id] ?? []).map(([, c]) => c))
+    const moved = [1, 2, 3, 4, 5]
+      .map((by) => clock.replace(/\d+$/, (s) => String((Number(s) + by) % 60).padStart(2, '0')))
+      .find((c) => !clocks.has(c))!
+    expect(problems(say(moved)).join('\n')).toMatch(/not the clock of a scoring play/)
+    // And the alter test reaches it: the clock in the sentence is a figure with a span.
+    expect(checkParagraph(say(clock)).some((f) => f.kind === 'clock' && f.span)).toBe(true)
+  })
+
+  it('holds who took which team, and the lock to its game and its time zone', () => {
+    const picks = picksIn(THROUGH).filter((p) => !lost(p))
+    expect(picks.length, `no winning pick in week ${THROUGH}`).toBeGreaterThan(0)
+    const pick = picks[0]!
+    const first = nameOf(pick.playerId)!.split(' ')[0]!
+    const team = NFL_TEAMS.find((t) => t.id === pick.teamId)!
+    const wrong = NFL_TEAMS.find((t) => t.id !== pick.teamId)!
+    expect(problems(`${first} took ${team.location}.`)).toEqual([])
+    expect(problems(`${first} took ${wrong.location}.`).join('\n')).toMatch(/took/)
+
+    const next = THROUGH + 1
+    const lock = lockOf(next)!
+    const g = weekGames(next)[0]!
+    // The city, unless two teams share it ("Los Angeles"); then the team's name, as the note writes "the Chargers".
+    const label = (id: string) => {
+      const t = NFL_TEAMS.find((x) => x.id === id)!
+      return NFL_TEAMS.filter((x) => x.location === t.location).length > 1 ? t.name : t.location
+    }
+    const say = (zone: string, away: string, home: string) =>
+      `Week ${next} picks lock ${lock.weekday}, ${lock.month} ${lock.day}, at ${lock.time} ${zone}, five minutes before ${away} at ${home}.`
+    expect(problems(say('Central', label(g.awayTeamId), label(g.homeTeamId)))).toEqual([])
+    expect(problems(say('Eastern', label(g.awayTeamId), label(g.homeTeamId))).join('\n')).toMatch(
+      /Eastern time, the data gives Central/,
+    )
+    expect(problems(say('Central', label(g.homeTeamId), label(g.awayTeamId))).join('\n')).toMatch(
+      /first kickoff: the note says/,
     )
   })
 
