@@ -1,15 +1,26 @@
-# ZT-16. Two free security checks on every pull request and every push to main, beside ci.yml's build-and-test
-# (which is unchanged). Modelled on leeenterprises/NewsForge's security-scan.yml. Both scanners are pinned release
-# binaries verified against a SHA-256 written here, so a changed release asset fails the job instead of running.
-# No paid GitHub feature is used, and gitleaks/gitleaks-action is not used (it needs a license for organization repos).
-#   gitleaks:    secrets in the commits being added: a pull request's commits (base..head), a push's (before..sha).
-#                Run with --redact, so no secret value reaches a log or a results file.
-#   osv-scanner: known vulnerabilities in the npm packages, direct and transitive, read from the committed package-lock.json.
-#                A finding with no fix yet may be ignored only by a dated, reasoned [[IgnoredVulns]] entry in osv-scanner.toml.
-# The repository is public: each job reduces its findings to rule (or advisory), file, line and commit, never a value and
-# never a member's name, before anything is written to the summary, the results file or a check run.
-# A finding fails its job. The `report` job, the only one with checks: write, publishes "Gitleaks Findings" and
-# "OSV-Scanner Findings" check runs on the commit scanned.
+# PROPOSED — not active. A named human reviews this, then moves it into place:
+#   git mv docs/proposals/security-scan.yml .github/workflows/security-scan.yml
+#   git commit -m "ZT-16: turn on the security scan" -m "SECURITY-REVIEW: <name>"
+# Agents do not write under .github/ (AGENTS.md). ci.yml's build-and-test job is unchanged.
+#
+# ZT-16. Two free security checks on every pull request and every push to main.
+# Modelled on leeenterprises/NewsForge .github/workflows/security-scan.yml and on the
+# virtual-office proposal (EARCH-2136). No paid GitHub feature, and no gitleaks-action
+# (it needs a license for organization repos). Both scanners are pinned release binaries,
+# verified against the SHA-256 written here (checked against the release assets on 2026-12-18).
+#   gitleaks:    secrets in the commits being added. A pull request scans base..head. A push scans
+#                before..sha. A push whose before is missing or unreadable scans every commit
+#                reachable from the pushed sha, not only the tip. Merge commits are included
+#                (--remerge-diff): a secret added only in a conflict resolution is still read.
+#                The allowlist (.gitleaks.toml) and .gitleaksignore are read from the base
+#                revision, never from the change under scan, and an inline gitleaks:allow comment
+#                is ignored. Run with --redact. The scanner's own log is discarded: it names the
+#                commit author. Only rule, file, line and commit are written anywhere.
+#   osv-scanner: known vulnerabilities in the npm packages, direct and transitive, from the
+#                committed package-lock.json. A finding with no fix yet may be ignored only by a
+#                dated, reasoned [[IgnoredVulns]] entry in osv-scanner.toml.
+# A finding fails its job. The report job is the only one with checks: write. It publishes
+# "Gitleaks Findings" and "OSV-Scanner Findings" on the commit scanned.
 name: security-scan
 on:
   pull_request:
@@ -26,7 +37,7 @@ jobs:
     timeout-minutes: 10
     env:
       GITLEAKS_VERSION: 8.30.1
-      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb   # gitleaks_8.30.1_linux_x64.tar.gz
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb # gitleaks_8.30.1_linux_x64.tar.gz
     outputs:
       count: ${{ steps.reduce.outputs.count }}
       exit-code: ${{ steps.scan.outputs.exit-code }}
@@ -45,21 +56,64 @@ jobs:
       - name: Scan the commits being added
         id: scan
         env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-          PUSH_BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
+          PR_HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || '' }}
+          PUSH_BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
           PUSH_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          if [ -n "$PR_BASE" ]; then range="$PR_BASE..$PR_HEAD"
-          elif [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then range="$PUSH_BEFORE..$PUSH_SHA"
-          else range="$PUSH_SHA~1..$PUSH_SHA"; fi
+          read -r git_major git_minor < <(git --version | sed -E 's/^git version ([0-9]+)\.([0-9]+).*/\1 \2/')
+          if [ "$git_major" -lt 2 ] || { [ "$git_major" -eq 2 ] && [ "$git_minor" -lt 36 ]; }; then
+            echo "::error::git is too old to scan a secret added inside a merge commit"
+            echo "exit-code=2" >> "$GITHUB_OUTPUT"
+            exit 2
+          fi
+          zero=0000000000000000000000000000000000000000
+          usable() { [ -n "${1:-}" ] && [ "$1" != "$zero" ] && git cat-file -e "$1^{commit}" 2>/dev/null; }
+          range=""
+          base_rev=""
+          if usable "$PR_BASE" && usable "$PR_HEAD"; then
+            range="${PR_BASE}..${PR_HEAD}"
+            base_rev="$PR_BASE"
+          elif usable "$PUSH_BEFORE" && usable "$PUSH_SHA"; then
+            range="${PUSH_BEFORE}..${PUSH_SHA}"
+            base_rev="$PUSH_BEFORE"
+          elif usable "$PUSH_SHA"; then
+            # A new branch, or a before we cannot read: every commit this push made reachable.
+            range="$PUSH_SHA"
+          else
+            echo "::error::no commits to scan"
+            echo "exit-code=2" >> "$GITHUB_OUTPUT"
+            exit 2
+          fi
           echo "Scanning $range"
+          # Policy comes from the protected side. A pull request cannot allowlist the secret it adds.
+          conf="$RUNNER_TEMP/gitleaks-config"
+          mkdir -p "$conf"
+          if [ -n "$base_rev" ] && git cat-file -e "$base_rev:.gitleaks.toml" 2>/dev/null; then
+            git show "$base_rev:.gitleaks.toml" > "$conf/.gitleaks.toml"
+          else
+            printf '[extend]\nuseDefault = true\n' > "$conf/.gitleaks.toml"
+          fi
+          if [ -n "$base_rev" ] && git cat-file -e "$base_rev:.gitleaksignore" 2>/dev/null; then
+            git show "$base_rev:.gitleaksignore" > "$conf/.gitleaksignore"
+          else
+            : > "$conf/.gitleaksignore"
+          fi
           set +e
+          # --redact: no secret value. The scanner's own stdout names the commit author, so it is
+          # discarded and never printed. --remerge-diff reads a secret added only inside a merge.
           "$RUNNER_TEMP/gitleaks-bin/gitleaks" git --redact --no-banner --exit-code 1 \
-            --log-opts="--no-merges $range" --report-format json --report-path "$RUNNER_TEMP/gitleaks-raw.json" .
+            --ignore-gitleaks-allow \
+            --config "$conf/.gitleaks.toml" \
+            --gitleaks-ignore-path "$conf" \
+            --log-opts="--remerge-diff ${range}" \
+            --report-format json --report-path "$RUNNER_TEMP/gitleaks-raw.json" \
+            "$GITHUB_WORKSPACE" \
+            >"$RUNNER_TEMP/gitleaks.stdout" 2>"$RUNNER_TEMP/gitleaks.stderr"
           code=$?
           set -e
+          rm -f "$RUNNER_TEMP/gitleaks.stdout" "$RUNNER_TEMP/gitleaks.stderr"
           echo "exit-code=$code" >> "$GITHUB_OUTPUT"
       - name: Findings table and results file
         id: reduce
@@ -67,13 +121,20 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/results"
-          raw="$RUNNER_TEMP/gitleaks-raw.json"; [ -s "$raw" ] || echo '[]' > "$raw"
-          # Rule, file, line and commit only: the redacted Secret and Match fields are dropped too.
+          raw="$RUNNER_TEMP/gitleaks-raw.json"
+          [ -s "$raw" ] || echo '[]' > "$raw"
+          # Rule, file, line and commit only. Secret, Match and Author are dropped.
           jq '[.[] | {rule: .RuleID, file: .File, line: .StartLine, commit: .Commit}]' "$raw" > "$RUNNER_TEMP/results/gitleaks-results.json"
+          rm -f "$raw"
           n=$(jq length "$RUNNER_TEMP/results/gitleaks-results.json")
           echo "count=$n" >> "$GITHUB_OUTPUT"
-          { echo "### Gitleaks: $n finding(s)"; echo; echo "| Rule | File | Line | Commit |"; echo "|---|---|---|---|"
-            jq -r '.[] | "| \(.rule) | \(.file) | \(.line) | \(.commit[0:7]) |"' "$RUNNER_TEMP/results/gitleaks-results.json"; } >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "### Gitleaks: $n finding(s)"
+            echo
+            echo "| Rule | File | Line | Commit |"
+            echo "|---|---|---|---|"
+            jq -r '.[] | "| \(.rule) | \(.file) | \(.line) | \(.commit[0:7]) |"' "$RUNNER_TEMP/results/gitleaks-results.json"
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
@@ -94,7 +155,7 @@ jobs:
     timeout-minutes: 10
     env:
       OSV_SCANNER_VERSION: v2.7.1
-      OSV_SCANNER_SHA256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8   # osv-scanner_linux_amd64
+      OSV_SCANNER_SHA256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8 # osv-scanner_linux_amd64
     outputs:
       count: ${{ steps.reduce.outputs.count }}
       exit-code: ${{ steps.scan.outputs.exit-code }}
@@ -114,10 +175,13 @@ jobs:
           set -euo pipefail
           [ -f package-lock.json ] || { echo "::error::package-lock.json is missing: the transitive packages cannot be scanned"; exit 1; }
           set +e
+          # JSON goes to a file. The scanner's own log is discarded; the table below is rule, file and commit.
           "$RUNNER_TEMP/osv-scanner" scan source --config osv-scanner.toml --lockfile package-lock.json \
-            --format json --output-file "$RUNNER_TEMP/osv-raw.json"
+            --format json --output-file "$RUNNER_TEMP/osv-raw.json" \
+            >"$RUNNER_TEMP/osv.stdout" 2>"$RUNNER_TEMP/osv.stderr"
           code=$?
           set -e
+          rm -f "$RUNNER_TEMP/osv.stdout" "$RUNNER_TEMP/osv.stderr"
           echo "exit-code=$code" >> "$GITHUB_OUTPUT"
       - name: Findings table and results file
         id: reduce
@@ -125,14 +189,21 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/results"
-          raw="$RUNNER_TEMP/osv-raw.json"; [ -s "$raw" ] || echo '{"results":[]}' > "$raw"
+          raw="$RUNNER_TEMP/osv-raw.json"
+          [ -s "$raw" ] || echo '{"results":[]}' > "$raw"
           jq --arg sha "$(git rev-parse HEAD)" '[.results[]? | .source.path as $f | .packages[]? | .package as $p
-            | .vulnerabilities[]? | {advisory: .id, package: $p.name, version: $p.version, file: ($f | sub(".*/"; "")), commit: $sha}]' \
+            | .vulnerabilities[]? | {advisory: .id, package: $p.name, version: $p.version, file: ($f | sub(".*/"; "")), line: null, commit: $sha}]' \
             "$raw" > "$RUNNER_TEMP/results/osv-scanner-results.json"
+          rm -f "$raw"
           n=$(jq length "$RUNNER_TEMP/results/osv-scanner-results.json")
           echo "count=$n" >> "$GITHUB_OUTPUT"
-          { echo "### OSV-Scanner: $n finding(s)"; echo; echo "| Advisory | Package | Version | File |"; echo "|---|---|---|---|"
-            jq -r '.[] | "| \(.advisory) | \(.package) | \(.version) | \(.file) |"' "$RUNNER_TEMP/results/osv-scanner-results.json"; } >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "### OSV-Scanner: $n finding(s)"
+            echo
+            echo "| Advisory | Package | Version | File | Commit |"
+            echo "|---|---|---|---|---|"
+            jq -r '.[] | "| \(.advisory) | \(.package) | \(.version) | \(.file) | \(.commit[0:7]) |"' "$RUNNER_TEMP/results/osv-scanner-results.json"
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
@@ -148,7 +219,7 @@ jobs:
           [ "$CODE" = "1" ] && { echo "::error::known vulnerabilities in package-lock.json (see the table; a finding with no fix goes in osv-scanner.toml with a date and a reason)"; exit 1; }
           echo "::error::osv-scanner did not finish (exit $CODE)"; exit 2
 
-  # The only job with checks: write; it runs no scanner and reads only the reduced results.
+  # The only job with checks: write. It runs no scanner and reads only the reduced results.
   report:
     needs: [gitleaks, osv-scanner]
     if: ${{ !cancelled() }}
@@ -159,6 +230,7 @@ jobs:
       contents: read
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        continue-on-error: true
         with:
           path: results
       - name: Publish the check runs
@@ -172,10 +244,11 @@ jobs:
           publish() { # name, results file, result, columns jq
             local name="$1" file="$2" result="$3" row="$4" n=0 text="No results file: the scan did not finish."
             if [ -f "$file" ]; then n=$(jq length "$file"); text=$(jq -r "$row" "$file" | head -50); fi
-            local conclusion=success; [ "$result" = success ] || conclusion=failure
+            local conclusion=success
+            [ "$result" = success ] || conclusion=failure
             jq -n --arg name "$name" --arg sha "$SHA" --arg c "$conclusion" --arg t "$n finding(s)" --arg body "$text" \
               '{name:$name, head_sha:$sha, status:"completed", conclusion:$c, output:{title:$t, summary:$t, text:$body}}' |
               gh api -X POST "repos/$GITHUB_REPOSITORY/check-runs" --input - >/dev/null
           }
           publish "Gitleaks Findings" results/gitleaks-results/gitleaks-results.json "$GL_RESULT" '.[] | "\(.rule) \(.file):\(.line) \(.commit[0:7])"'
-          publish "OSV-Scanner Findings" results/osv-scanner-results/osv-scanner-results.json "$OSV_RESULT" '.[] | "\(.advisory) \(.package)@\(.version) \(.file)"'
+          publish "OSV-Scanner Findings" results/osv-scanner-results/osv-scanner-results.json "$OSV_RESULT" '.[] | "\(.advisory) \(.package)@\(.version) \(.file) \(.commit[0:7])"'
