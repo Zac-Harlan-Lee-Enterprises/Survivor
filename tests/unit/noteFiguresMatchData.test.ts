@@ -556,7 +556,8 @@ export function checkParagraph(paragraph: string): Figure[] {
     const n = count(m[1]!)
     if (Number.isNaN(n)) return []
     const days = new Set(picksIn(THROUGH).map((p) => weekdayOf(gamesById.get(p.gameId)!.kickoffAt)))
-    const ok = n === 1 && days.size === 1 && days.has(m[2]!)
+    const dayOk = days.size === 1 && days.has(m[2]!)
+    const nextDay = WEEKDAYS[(WEEKDAYS.indexOf(m[2]!) + 1) % 7]!
     return [
       {
         ...expectEq(
@@ -564,13 +565,24 @@ export function checkParagraph(paragraph: string): Figure[] {
           m,
           1,
           m[1]!,
-          ok,
+          n === 1 && dayOk,
           true,
           `picks of week ${THROUGH} kicked off on one ${m[2]}`,
         ),
-        ...(ok
+        ...(n === 1 && dayOk
           ? {}
           : { problem: `"${m[0]}": the week's picks kicked off on ${[...days].join(' and ')}` }),
+      },
+      {
+        kind: 'weekday',
+        text: m[2]!,
+        span: at(m, 2),
+        alt: nextDay,
+        ...(dayOk
+          ? {}
+          : {
+              problem: `"${m[2]}": the week's picks kicked off on ${[...days].join(' and ') || 'no day'}`,
+            }),
       },
     ]
   })
@@ -670,7 +682,8 @@ export function checkParagraph(paragraph: string): Figure[] {
     const teams = teamsMentioned(m[3]!)
     const players = [m[1]!, m[2]].filter((n): n is string => n !== undefined)
     const names = players.map(playerByFirstName)
-    if (teams.length !== 1 || names.some((n) => n === undefined)) return []
+    if (teams.length !== 1 || names.some((n) => n === undefined))
+      return [{ kind: 'took', text: m[0], problem: 'cannot tell who took which team' }]
     const picked = names.map((n) => pickOf(n!, THROUGH)?.teamId)
     // Altered to another team, the sentence must fail: the next team in the list stands in.
     const other = NFL_TEAMS[(NFL_TEAMS.findIndex((t) => t.id === teams[0]) + 1) % NFL_TEAMS.length]!
@@ -865,6 +878,9 @@ describe('the commissioner’s note: its figures match the results data', () => 
     // standing is the same.
     const reversed = standing([...after.keys()].reverse())
     expect(reversed.indexOf(ahead)).toBeLessThan(reversed.indexOf(behind))
+    // Either order of just these two: dropping the margin from the sort puts the first argument first.
+    expect(standing([behind, ahead]).indexOf(ahead)).toBe(0)
+    expect(standing([ahead, behind]).indexOf(ahead)).toBe(0)
     const place = (name: string) => ORDINALS[standing().indexOf(name)]!
     const say = (name: string, ordinal: string) => `${name.split(' ')[0]} is still ${ordinal}.`
     expect(problems(say(ahead, place(ahead)))).toEqual([])
@@ -974,6 +990,85 @@ describe('the commissioner’s note: its figures match the results data', () => 
     expect(problems(planned(pencilled === buried ? pencilled + 1 : buried)).length).toBeGreaterThan(
       0,
     )
+  })
+
+  it('holds both names in a sentence where two players took one team', () => {
+    const groups = new Map<string, string[]>()
+    for (const p of picksIn(THROUGH)) {
+      const name = nameOf(p.playerId)
+      if (!name) continue
+      groups.set(p.teamId, [...(groups.get(p.teamId) ?? []), name])
+    }
+    const shared = [...groups.entries()].find(([, names]) => names.length >= 2)
+    expect(shared, 'no two players took the same team in the reviewed week').toBeDefined()
+    const [teamId, names] = shared!
+    const label = (id: string) => {
+      const t = NFL_TEAMS.find((x) => x.id === id)!
+      return NFL_TEAMS.filter((x) => x.location === t.location).length > 1 ? t.name : t.location
+    }
+    const first = (n: string) => n.split(' ')[0]!
+    const say = (x: string, y: string, team: string) => `${first(x)} and ${first(y)} took ${team}.`
+    const claimed = (text: string) =>
+      checkParagraph(text).some((f) => f.kind === 'took' && !f.problem)
+    expect(claimed(say(names[0]!, names[1]!, label(teamId)))).toBe(true)
+    const other = NFL_TEAMS.find((t) => t.id !== teamId)!
+    expect(claimed(say(names[0]!, names[1]!, label(other.id)))).toBe(false)
+    const outsider = [...after.keys()].find(
+      (n) => !names.includes(n) && pickOf(n, THROUGH)?.teamId !== teamId,
+    )
+    expect(outsider, 'no player who took a different team').toBeDefined()
+    // Either seat: a check that only reads the first name passes one of these.
+    expect(claimed(say(names[0]!, outsider!, label(teamId)))).toBe(false)
+    expect(claimed(say(outsider!, names[0]!, label(teamId)))).toBe(false)
+  })
+
+  it('reads a result verb off each named team, won or lost', () => {
+    const winners = [
+      ...new Set(
+        season.games
+          .filter((g) => g.week === THROUGH && g.id in FINALS && winnerOf(g.id))
+          .map((g) => winnerOf(g.id)!),
+      ),
+    ]
+    expect(winners.length).toBeGreaterThanOrEqual(2)
+    const label = (id: string) => {
+      const t = NFL_TEAMS.find((x) => x.id === id)!
+      return NFL_TEAMS.filter((x) => x.location === t.location).length > 1 ? t.name : t.location
+    }
+    const say = (verb: string) => `${label(winners[0]!)} and ${label(winners[1]!)} both ${verb}.`
+    expect(checkParagraph(say('won')).some((f) => f.kind === 'both' && !f.problem)).toBe(true)
+    expect(problems(say('lost')).join('\n')).toMatch(/they won and won/)
+  })
+
+  it('the alter test reaches every figure the follow-up left open', () => {
+    // Each of these is a figure in the note, and altering that figure fails the check.
+    const want = [
+      'rank',
+      'clock',
+      'lock game',
+      'lock zone',
+      'took',
+      'both',
+      'funerals',
+      'days',
+      'weekday',
+      'times',
+      'scores',
+      'quarter',
+      'nth play',
+    ]
+    const spanned = paragraphs.flatMap((p) =>
+      checkParagraph(p).flatMap((f) => (f.span ? [{ p, f }] : [])),
+    )
+    for (const kind of want) {
+      const hits = spanned.filter((s) => s.f.kind === kind)
+      expect(hits.length, `${kind} is not a figure the alter test reaches`).toBeGreaterThan(0)
+      for (const { p, f } of hits) {
+        const caught = [1, 2].some((by) => problems(alter(p, f, by)).length > 0)
+        expect(caught, `${kind} altered and still passing`).toBe(true)
+      }
+    }
+    expect(spanned.some((s) => s.f.kind === 'took' && / and /.test(s.f.text))).toBe(true)
   })
 
   it('holds the lock rule to the weekday and the month, not only the time', () => {
