@@ -679,5 +679,14 @@
     "priority": 1,
     "hermetic": true,
     "passes": true
+  },
+  {
+    "id": "note-figures-match-data",
+    "category": "quality",
+    "description": "ZT-21, ZT-22: every figure in the commissioner's note is checked against the pinned results and recorded picks, and altering any figure fails that check. The margin tiebreak orders two survivors who are level on lives, in either input order. Clock times, the lock game and its time zone, who took which team when two players are named, result verbs, and spelled-out counts (funerals, a single weekday, twice, one score, the quarter and the scoring ordinal) are figures the alter test reaches. margin and lastLifeStreak live in tests/unit/seasonFacts.ts.",
+    "verification": "npx vitest run tests/unit/noteFiguresMatchData.test.ts",
+    "priority": 1,
+    "hermetic": true,
+    "passes": true
   }
 ]
