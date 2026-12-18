@@ -1,0 +1,8 @@
+# OSV-Scanner configuration for .github/workflows/security-scan.yml (ZT-16).
+# A known vulnerability fails the scan. One with no fix available yet may be ignored here, and only with a dated,
+# reasoned entry; the entry lapses on its date, so it is looked at again:
+#
+# [[IgnoredVulns]]
+# id = "GHSA-xxxx-xxxx-xxxx"
+# ignoreUntil = 2027-03-31
+# reason = "No fixed version yet; reachable only from the build tooling, not the Pages bundle. Recheck by the date."
