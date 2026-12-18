@@ -62,6 +62,7 @@ describe('security scan workflow', () => {
     expect(scan).toMatch(/gitleaks" git --redact/)
     // The reduced results keep rule, file, line and commit only.
     expect(scan).toContain('{rule: .RuleID, file: .File, line: .StartLine, commit: .Commit}')
+    expect(scan).toContain('rm -f "$raw"')
     expect(scan).not.toMatch(/\.Secret|\.Match|\.Author|\.Email/)
   })
 
@@ -76,6 +77,32 @@ describe('security scan workflow', () => {
       .join('\n')
     expect(osv).toContain('--config osv-scanner.toml --lockfile package-lock.json')
     expect(existsSync(join(root, 'osv-scanner.toml'))).toBe(true)
+  })
+
+  it('scans merge commits and a push whose previous sha cannot be read', () => {
+    const scan = job('gitleaks')
+      .steps.map((s) => s.run ?? '')
+      .join('\n')
+    expect(scan).toContain('--remerge-diff')
+    expect(scan).not.toContain('--no-merges')
+    expect(scan).not.toContain('~1')
+    expect(scan).toContain('--ignore-gitleaks-allow')
+    expect(scan).toContain('git show "$base_rev:.gitleaks.toml"')
+  })
+
+  it('discards the scanner log, which names the commit author', () => {
+    const scan = job('gitleaks')
+      .steps.map((s) => s.run ?? '')
+      .join('\n')
+    const osv = job('osv-scanner')
+      .steps.map((s) => s.run ?? '')
+      .join('\n')
+    expect(scan).toContain('>"$RUNNER_TEMP/gitleaks.stdout"')
+    expect(scan).toContain('rm -f "$RUNNER_TEMP/gitleaks.stdout" "$RUNNER_TEMP/gitleaks.stderr"')
+    expect(scan).not.toMatch(/cat[^\n]*gitleaks\.std/)
+    expect(osv).toContain('>"$RUNNER_TEMP/osv.stdout"')
+    expect(osv).toContain('rm -f "$RUNNER_TEMP/osv.stdout" "$RUNNER_TEMP/osv.stderr"')
+    expect(osv).not.toMatch(/cat[^\n]*osv\.std/)
   })
 })
 

@@ -679,5 +679,14 @@
     "priority": 1,
     "hermetic": true,
     "passes": true
+  },
+  {
+    "id": "security-scan-proposal",
+    "category": "quality",
+    "description": "ZT-16: docs/proposals/security-scan.yml (not live until a human moves it to .github/workflows and commits with a SECURITY-REVIEW trailer) runs gitleaks and OSV-Scanner on every pull request and every push to main, beside the unchanged build-and-test job. Binaries are pinned and SHA-256 checked. Gitleaks scans the commits being added, including merge commits, with values redacted and the scanner log discarded. Findings are reduced to rule, file, line and commit. A vulnerability is ignored only by a dated, reasoned entry in osv-scanner.toml.",
+    "verification": "npx vitest run tests/unit/securityScan.test.ts",
+    "priority": 1,
+    "hermetic": true,
+    "passes": true
   }
 ]
