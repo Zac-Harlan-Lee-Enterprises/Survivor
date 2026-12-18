@@ -5,8 +5,10 @@ import {
   SCORING,
   crowd,
   gamesById,
+  lastLifeStreak as lastLifeStreakThrough,
   livesAfter,
   lost,
+  margin,
   nameOf,
   pickOf,
   picksIn,
@@ -90,25 +92,8 @@ const gamesOf = (team: string) =>
     .sort((a, b) => a.week - b.week)
 /** Every game a team played through WEEK has its final pinned, so its record is whole. */
 const recordIsWhole = (team: string) => gamesOf(team).every((g) => g.id in FINALS)
-/** Season point margin through a week: what each picked team won by, minus what it lost by. */
-const margin = (name: string, through: number) =>
-  season.picks
-    .filter((p) => nameOf(p.playerId) === name && p.week <= through)
-    .reduce((sum, p) => {
-      const game = gamesById.get(p.gameId)!
-      const [away, home] = FINALS[p.gameId]!
-      return sum + (game.homeTeamId === p.teamId ? home - away : away - home)
-    }, 0)
-/** Wins in a row ending at WEEK, every one of them picked on the player's last life. */
-const lastLifeStreak = (name: string) => {
-  let n = 0
-  for (let w = WEEK; w >= 1; w--) {
-    const pick = pickOf(name, w)
-    if (!pick || lost(pick) || livesAfter(w - 1).get(name) !== 1) break
-    n += 1
-  }
-  return n
-}
+/** Wins in a row ending at WEEK, every one of them picked on the player's last life (seasonFacts). */
+const lastLifeStreak = (name: string) => lastLifeStreakThrough(name, WEEK)
 const scoring = (id: string) => SCORING[id]!
 /** [away, home] score after the last scoring play before the given quarter starts. */
 const scoreBefore = (id: string, quarter: number) =>
