@@ -56,3 +56,9 @@ NEXT: commissioner previews and merges; week 15 results as games finish.
 
 2026-12-17 — Claude Sonnet 5.5 — Week 15 pick: Tracy GB (no Teams message found; the commissioner said "tracy picks the packers" in chat at 2026-12-17T23:33:04.000Z, which is used as submittedAt). Before the Thu Dec 17 7:10 PM CT lock.
 NEXT: commissioner previews and merges; week 15 results as games finish.
+
+## 2026-12-18 — Claude (Opus 5.5) — ZT-16 security scan, proposed
+DONE: docs/proposals/security-scan.yml — gitleaks (--redact, commits being added) + OSV-Scanner (package-lock.json) on every PR and push to main, pinned binaries checked by SHA-256, actions pinned to SHAs, findings reduced to rule/file/line/commit, only the report job has checks: write. osv-scanner.toml (dated, reasoned ignores only). `npm audit fix` (no --force): 19 known vulnerabilities in package-lock.json (2 critical: vite, cross-spawn; react-router and zod in the bundle) → 0, so the scan starts green.
+TESTS: tests/unit/securityScan.test.ts (8; reads .github/workflows/security-scan.yml once it exists, else the proposal); removing --redact fails it. npm test 599 passed / 7 skipped; lint, typecheck, build, test:e2e (140 passed, 2 skipped) green.
+NEXT: Zac: `git mv docs/proposals/security-scan.yml .github/workflows/security-scan.yml`, commit with `SECURITY-REVIEW: Zac Harlan`, merge. The scan was not run here against osv.dev (blocked from this workspace); gitleaks was run locally on the last commits (no leaks) and on a planted test repo (caught, redacted).
+BLOCKED: .github/ is a sensitive path; agents may not commit it.
