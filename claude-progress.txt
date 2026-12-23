@@ -76,3 +76,6 @@ NEXT: human review of PR #118. Do not merge it from this session. The security s
 
 2026-12-23 — Claude Sonnet 5.6 — ZT-81: week 16 picks entered (Cindy TB, Dominic NO, Tracy HOU), collected by the commissioner before the Thu Dec 24 7:10 PM CT lock. The site's pages keep them hidden until the lock, then show them on the league home's week 16 view and in the leaderboard's This week column while week 16 is current. Checks run: lint, typecheck, unit tests, npm run validate, quality-sweep.sh, bash init.sh (HTTP 200).
 NEXT: commissioner previews and merges; week 16 results as games finish.
+
+2026-12-23 — Claude Sonnet 5.6 — ZT-81: `npm audit fix` (no --force) moved parse5 8.0.1 → 8.1.1 (GHSA-wp8c-jm64-5g84; dev-only, via jsdom) and entities 8.1.0 → 9.0.0, which parse5 8.1.1 requires; package.json unchanged, npm audit reports 0. A test in tests/unit/securityScan.test.ts holds parse5 past the affected range. osv-scanner not run locally (not installed).
+NEXT: CI security-scan on PR 120; commissioner previews and merges.
