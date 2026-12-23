@@ -220,6 +220,39 @@ describe('demo fixture', () => {
     })
   })
 
+  it('records cindy-mendoza’s week 16 pick (TB)', () => {
+    // Collected by the commissioner, before the lock.
+    const picks = snapshot.picks.filter((pick) => pick.playerId === 'cindy-mendoza' && pick.week === 16)
+    expect(picks).toHaveLength(1)
+    expect(picks[0]).toMatchObject({
+      teamId: 'TB',
+      submittedAt: '2026-12-23T18:09:13.000Z',
+      gameId: '2026-w16-TB-at-ATL',
+    })
+  })
+
+  it('records dominic-green’s week 16 pick (NO)', () => {
+    // Collected by the commissioner, before the lock.
+    const picks = snapshot.picks.filter((pick) => pick.playerId === 'dominic-green' && pick.week === 16)
+    expect(picks).toHaveLength(1)
+    expect(picks[0]).toMatchObject({
+      teamId: 'NO',
+      submittedAt: '2026-12-23T13:36:40.000Z',
+      gameId: '2026-w16-ARI-at-NO',
+    })
+  })
+
+  it('records tracy-nelson’s week 16 pick (HOU)', () => {
+    // Collected by the commissioner, before the lock.
+    const picks = snapshot.picks.filter((pick) => pick.playerId === 'tracy-nelson' && pick.week === 16)
+    expect(picks).toHaveLength(1)
+    expect(picks[0]).toMatchObject({
+      teamId: 'HOU',
+      submittedAt: '2026-12-22T18:04:02.000Z',
+      gameId: '2026-w16-HOU-at-PHI',
+    })
+  })
+
   it('points every pick at a game that week in which the team actually plays', () => {
     for (const pick of snapshot.picks) {
       const game = gamesById.get(pick.gameId)

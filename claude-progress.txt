@@ -73,3 +73,6 @@ NEXT: commissioner reviews PR #115. Do not merge it from this session.
 
 2026-12-18 — Grok 4.7 — Merged origin/main (98a3de0, PR #117) into cursor/zt-16-security-scan-13d8 for PR #118. feature_list.json and claude-progress.txt conflicted; kept the note-figures entry and the security-scan entry. Nothing under .github/ changed. npm run lint, npm run typecheck, and npm test: 607 passed, 7 skipped.
 NEXT: human review of PR #118. Do not merge it from this session. The security scan is still a proposal until a human moves it into .github/workflows with a SECURITY-REVIEW trailer.
+
+2026-12-23 — Claude Sonnet 5.6 — ZT-81: week 16 picks entered (Cindy TB, Dominic NO, Tracy HOU), collected by the commissioner before the Thu Dec 24 7:10 PM CT lock. The site's pages keep them hidden until the lock, then show them on the league home's week 16 view and in the leaderboard's This week column while week 16 is current. Checks run: lint, typecheck, unit tests, npm run validate, quality-sweep.sh, bash init.sh (HTTP 200).
+NEXT: commissioner previews and merges; week 16 results as games finish.
