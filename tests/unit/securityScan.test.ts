@@ -117,3 +117,19 @@ describe('osv-scanner.toml', () => {
     }
   })
 })
+
+describe('locked packages', () => {
+  it('keeps every parse5 past GHSA-wp8c-jm64-5g84 (7.0.0 - 8.1.0)', () => {
+    const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8')) as {
+      packages: Record<string, { version: string }>
+    }
+    const versions = Object.entries(lock.packages)
+      .filter(([name]) => name.endsWith('node_modules/parse5'))
+      .map(([, p]) => p.version)
+    for (const v of versions) {
+      const [major = 0, minor = 0, patch = 0] = v.split('.').map(Number)
+      const affected = major === 7 || (major === 8 && (minor === 0 || (minor === 1 && patch === 0)))
+      expect(affected, `parse5@${v}`).toBe(false)
+    }
+  })
+})
